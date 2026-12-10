@@ -12,6 +12,7 @@ import type {
   UpdateCheckResult,
 } from "./types";
 import { bindGuardControls, loadGuardConfig } from "./guard_ui";
+import { applyStaticI18n, getLang, isEn, setLang, t } from "./i18n";
 import {
   escapeHtml,
   renderBackup,
@@ -113,11 +114,11 @@ function bindStartupDeletes(): void {
     btn.addEventListener("click", async () => {
       const loc = btn.dataset.loc ?? "";
       const name = btn.dataset.name ?? "";
-      if (!confirm(`Tắt tự khởi động "${name}" (${loc})?`)) return;
-      setProgress(true, `Đang tắt ${name}...`);
+      if (!confirm(isEn() ? `Disable startup item "${name}" (${loc})?` : `Tắt tự khởi động "${name}" (${loc})?`)) return;
+      setProgress(true, isEn() ? `Disabling ${name}...` : `Đang tắt ${name}...`);
       try {
         await invoke("remove_startup_item", { location: loc, name });
-        showNotice(`Đã tắt ${name}.`, "ok");
+        showNotice(isEn() ? `Disabled ${name}.` : `Đã tắt ${name}.`, "ok");
         await loadServices();
       } catch (err) {
         showNotice(String(err), "err");
@@ -132,16 +133,20 @@ function bindRestoreButton(): void {
   const btn = document.getElementById("btn-restore") as HTMLButtonElement | null;
   if (!btn) return;
   btn.addEventListener("click", async () => {
-    if (busy || !confirm("Khôi phục toàn bộ Registry & dịch vụ về ban đầu?")) return;
+    if (busy || !confirm(isEn() ? "Restore all Registry & Service settings to defaults?" : "Khôi phục toàn bộ Registry & dịch vụ về ban đầu?")) return;
     busy = true;
-    setButtonBusy(btn, true, "Đang khôi phục");
-    setProgress(true, "Đang khôi phục...", 5);
+    setButtonBusy(btn, true, t("btn_restore_busy"));
+    setProgress(true, `${t("btn_restore_busy")}...`, 5);
     try {
       const res = await invoke<ApplyResult>("restore_backup");
       showNotice(
         res.failed.length > 0
-          ? `Khôi phục xong nhưng lỗi: ${res.failed[0]}`
-          : "Đã khôi phục nguyên bản. Khởi động lại máy để hoàn tất.",
+          ? isEn()
+            ? `Restored with error: ${res.failed[0]}`
+            : `Khôi phục xong nhưng lỗi: ${res.failed[0]}`
+          : isEn()
+            ? "Restored to original state. Restart Windows to complete."
+            : "Đã khôi phục nguyên bản. Khởi động lại máy để hoàn tất.",
         res.failed.length > 0 ? "err" : "ok"
       );
       await loadOverview();
@@ -179,10 +184,15 @@ function bindServiceToggles(): void {
       const name = btn.dataset.name ?? "";
       const mode = btn.dataset.mode ?? "manual";
       busy = true;
-      setProgress(true, `Đang chuyển ${name} sang ${mode}...`);
+      setProgress(true, isEn() ? `Switching ${name} to ${mode}...` : `Đang chuyển ${name} sang ${mode}...`);
       try {
         await invoke("toggle_single_service", { name, mode });
-        showNotice(`Đã chuyển ${name} sang ${mode} (đã lưu Backup).`, "ok");
+        showNotice(
+          isEn()
+            ? `Switched ${name} to ${mode} (backup saved).`
+            : `Đã chuyển ${name} sang ${mode} (đã lưu Backup).`,
+          "ok"
+        );
         await loadServices();
       } catch (err) {
         showNotice(String(err), "err");
@@ -208,12 +218,15 @@ async function loadBackup(): Promise<void> {
 }
 
 async function loadActiveTab(): Promise<void> {
-  setProgress(true, "Đang tải...");
+  setProgress(true, t("loading"));
   try {
     if (activeTab === "overview") await loadOverview();
     else if (activeTab === "optimizer") await loadTweaks();
     else if (activeTab === "services") await loadServices();
-    else if (activeTab === "backup") await loadBackup();
+    else if (activeTab === "cleaner" && cleanCache) {
+      renderCleanSummary(cleanCache, activeDriveFilter);
+      bindDriveFilter();
+    } else if (activeTab === "backup") await loadBackup();
   } catch (err) {
     showNotice(String(err), "err");
   } finally {
@@ -225,27 +238,38 @@ async function applySelected(): Promise<void> {
   if (busy) return;
   const ids = Array.from(selectedTweaks);
   if (ids.length === 0) {
-    showNotice("Chọn ít nhất 1 mục để áp dụng.", "err");
+    showNotice(isEn() ? "Select at least 1 tweak to apply." : "Chọn ít nhất 1 mục để áp dụng.", "err");
     return;
   }
   if (ids.includes("disable_vbs_hvci") || ids.includes("disable_hypervisor")) {
     const ok = confirm(
-      "Mục nâng cao (HVCI / Hypervisor) cần khởi động lại máy. Tắt Hypervisor sẽ khiến MuMu (Hyper-V), Docker và WSL2 tạm không chạy cho tới khi bạn bấm Khôi phục. Tiếp tục?"
+      isEn()
+        ? "Advanced tweaks (HVCI / Hypervisor) require a restart. Disabling Hypervisor stops Hyper-V emulators, Docker, and WSL2 until you click Restore. Continue?"
+        : "Mục nâng cao (HVCI / Hypervisor) cần khởi động lại máy. Tắt Hypervisor sẽ khiến MuMu (Hyper-V), Docker và WSL2 tạm không chạy cho tới khi bạn bấm Khôi phục. Tiếp tục?"
     );
     if (!ok) return;
   }
   busy = true;
   const btn = $<HTMLButtonElement>("btn-apply");
-  setButtonBusy(btn, true, "Đang áp dụng");
-  setProgress(true, "Đang sao lưu cấu hình gốc...", 5);
+  setButtonBusy(btn, true, t("btn_apply_busy"));
+  setProgress(true, isEn() ? "Backing up original configuration..." : "Đang sao lưu cấu hình gốc...", 5);
   try {
     const res = await invoke<ApplyResult>("apply_tweaks", { ids });
     if (res.failed.length > 0) {
-      showNotice(`Áp dụng ${res.applied_ids.length} mục, lỗi ${res.failed.length}: ${res.failed[0]}`, "err");
+      showNotice(
+        isEn()
+          ? `Applied ${res.applied_ids.length}, failed ${res.failed.length}: ${res.failed[0]}`
+          : `Áp dụng ${res.applied_ids.length} mục, lỗi ${res.failed.length}: ${res.failed[0]}`,
+        "err"
+      );
     } else {
       const msg = res.reboot_required
-        ? `Đã áp dụng ${res.applied_ids.length} mục. Khởi động lại máy để có hiệu lực.`
-        : `Đã áp dụng ${res.applied_ids.length} mục.`;
+        ? isEn()
+          ? `Applied ${res.applied_ids.length} tweaks. Restart Windows to take effect.`
+          : `Đã áp dụng ${res.applied_ids.length} mục. Khởi động lại máy để có hiệu lực.`
+        : isEn()
+          ? `Applied ${res.applied_ids.length} tweaks.`
+          : `Đã áp dụng ${res.applied_ids.length} mục.`;
       showNotice(msg, "ok");
     }
     await loadTweaks();
@@ -254,7 +278,7 @@ async function applySelected(): Promise<void> {
     showNotice(String(err), "err");
   } finally {
     busy = false;
-    setButtonBusy(btn, false, "Áp dụng");
+    setButtonBusy(btn, false, t("btn_apply"));
     setProgress(false);
   }
 }
@@ -275,8 +299,8 @@ async function scanJunk(): Promise<void> {
   if (busy) return;
   busy = true;
   const btn = $<HTMLButtonElement>("btn-scan-junk");
-  setButtonBusy(btn, true, "Đang quét");
-  setProgress(true, "Đang quét song song rác trên tất cả các ổ đĩa...");
+  setButtonBusy(btn, true, t("btn_scan_busy"));
+  setProgress(true, isEn() ? "Scanning all drives in parallel..." : "Đang quét song song rác trên tất cả các ổ đĩa...");
   try {
     cleanCache = await invoke<CleanSummary>("scan_junk");
     renderCleanSummary(cleanCache, activeDriveFilter);
@@ -285,7 +309,7 @@ async function scanJunk(): Promise<void> {
     showNotice(String(err), "err");
   } finally {
     busy = false;
-    setButtonBusy(btn, false, "Quét rác");
+    setButtonBusy(btn, false, t("btn_scan"));
     setProgress(false);
   }
 }
@@ -297,17 +321,22 @@ async function runClean(): Promise<void> {
     .map((c) => c.dataset.id ?? "")
     .filter(Boolean);
   if (ids.length === 0) {
-    showNotice("Chọn ít nhất 1 hạng mục rác để dọn.", "err");
+    showNotice(isEn() ? "Select at least 1 junk category to clean." : "Chọn ít nhất 1 hạng mục rác để dọn.", "err");
     return;
   }
-  if (!confirm(`Xác nhận dọn ${ids.length} hạng mục rác đã chọn?`)) return;
+  if (!confirm(isEn() ? `Clean ${ids.length} selected junk categories?` : `Xác nhận dọn ${ids.length} hạng mục rác đã chọn?`)) return;
   busy = true;
   const btn = $<HTMLButtonElement>("btn-run-clean");
-  setButtonBusy(btn, true, "Đang dọn");
-  setProgress(true, "Đang xóa file rác đã chọn (bỏ qua file đang mở)...");
+  setButtonBusy(btn, true, t("btn_clean_busy"));
+  setProgress(true, isEn() ? "Cleaning selected files (skipping locked files)..." : "Đang xóa file rác đã chọn (bỏ qua file đang mở)...");
   try {
     const res = await invoke<CleanRunResult>("run_clean", { ids });
-    showNotice(`Đã dọn ${res.freed_mb.toFixed(1)} MB (${res.deleted_files} file).`, "ok");
+    showNotice(
+      isEn()
+        ? `Cleaned ${res.freed_mb.toFixed(1)} MB (${res.deleted_files} files).`
+        : `Đã dọn ${res.freed_mb.toFixed(1)} MB (${res.deleted_files} file).`,
+      "ok"
+    );
     cleanCache = await invoke<CleanSummary>("scan_junk");
     renderCleanSummary(cleanCache, activeDriveFilter);
     bindDriveFilter();
@@ -316,7 +345,7 @@ async function runClean(): Promise<void> {
     showNotice(String(err), "err");
   } finally {
     busy = false;
-    setButtonBusy(btn, false, "Dọn mục đã chọn");
+    setButtonBusy(btn, false, t("btn_clean"));
     setProgress(false);
   }
 }
@@ -331,19 +360,25 @@ async function runTrim(mode: "light" | "deep"): Promise<void> {
   if (busy) return;
   busy = true;
   const btn = $<HTMLButtonElement>(mode === "deep" ? "btn-trim-deep" : "btn-trim-light");
-  const baseLabel = mode === "deep" ? "Xả sâu (RAMMap)" : "Giải phóng nhẹ";
-  setButtonBusy(btn, true, mode === "deep" ? "Đang xả sâu" : "Đang giải phóng");
+  const baseLabel = mode === "deep" ? t("btn_trim_deep") : t("btn_trim_light");
+  setButtonBusy(btn, true, mode === "deep" ? t("btn_trim_deep_busy") : t("btn_trim_light_busy"));
   setProgress(
     true,
     mode === "deep"
-      ? "Đang xả Working Sets, File Cache, Modified & Standby (chuẩn RAMMap)..."
-      : "Đang thu hồi RAM tiến trình nền rảnh..."
+      ? isEn()
+        ? "Purging Working Sets, File Cache, Modified & Standby (RAMMap)..."
+        : "Đang xả Working Sets, File Cache, Modified & Standby (chuẩn RAMMap)..."
+      : isEn()
+        ? "Trimming idle background processes..."
+        : "Đang thu hồi RAM tiến trình nền rảnh..."
   );
   try {
     const res = await invoke<TrimResult>("trim_ram", { mode });
     const afterGb = (res.ram_after_mb / 1024).toFixed(2);
     showNotice(
-      `Đã giải phóng ~${res.freed_mb.toFixed(0)} MB (RAM hiện còn ${afterGb} GB).`,
+      isEn()
+        ? `Freed ~${res.freed_mb.toFixed(0)} MB (RAM now ${afterGb} GB).`
+        : `Đã giải phóng ~${res.freed_mb.toFixed(0)} MB (RAM hiện còn ${afterGb} GB).`,
       "ok"
     );
     await loadOverview();
@@ -360,15 +395,18 @@ async function checkUpdate(): Promise<void> {
   if (busy) return;
   busy = true;
   const btn = $<HTMLButtonElement>("btn-check-update");
-  setButtonBusy(btn, true, "Đang kiểm tra");
-  setProgress(true, "Đang kiểm tra bản mới trên GitHub Releases...");
+  setButtonBusy(btn, true, t("btn_upd_busy"));
+  setProgress(true, isEn() ? "Checking GitHub Releases..." : "Đang kiểm tra bản mới trên GitHub Releases...");
   try {
     const res = await invoke<UpdateCheckResult>("check_github_update");
     const out = $("update-result");
     if (res.has_update && res.download_url) {
-      out.innerHTML = `Có bản mới <strong>${escapeHtml(res.latest_version)}</strong> (hiện tại v${escapeHtml(res.current_version)}). <button id="btn-install-upd" class="btn primary sm" style="margin-left:8px">Cài đặt ngay</button>`;
+      const msg = isEn()
+        ? `New version <strong>${escapeHtml(res.latest_version)}</strong> available (current v${escapeHtml(res.current_version)}).`
+        : `Có bản mới <strong>${escapeHtml(res.latest_version)}</strong> (hiện tại v${escapeHtml(res.current_version)}).`;
+      out.innerHTML = `${msg} <button id="btn-install-upd" class="btn primary sm" style="margin-left:8px">${t("btn_install_now")}</button>`;
       $("btn-install-upd").addEventListener("click", async () => {
-        setProgress(true, `Đang tải ${res.latest_version}...`);
+        setProgress(true, isEn() ? `Downloading ${res.latest_version}...` : `Đang tải ${res.latest_version}...`);
         try {
           await invoke("install_github_update", { downloadUrl: res.download_url });
         } catch (err) {
@@ -377,7 +415,9 @@ async function checkUpdate(): Promise<void> {
         }
       });
     } else {
-      out.textContent = `Bạn đang dùng bản mới nhất (${res.latest_version}).`;
+      out.textContent = isEn()
+        ? `You are on the latest version (${res.latest_version}).`
+        : `Bạn đang dùng bản mới nhất (${res.latest_version}).`;
     }
   } catch (err) {
     $("update-result").textContent = String(err);
@@ -388,9 +428,15 @@ async function checkUpdate(): Promise<void> {
   }
 }
 
+applyStaticI18n();
+void invoke("set_tray_language", { lang: getLang() }).catch(() => {});
 setupTabs();
 document.querySelectorAll<HTMLButtonElement>(".seg-btn[data-profile]").forEach((b) => {
   b.addEventListener("click", () => selectByProfile(b.dataset.profile ?? "safe"));
+});
+$("btn-lang").addEventListener("click", () => {
+  setLang(getLang() === "vi" ? "en" : "vi");
+  void loadActiveTab();
 });
 $("btn-apply").addEventListener("click", () => void applySelected());
 $("btn-refresh").addEventListener("click", () => void loadActiveTab());

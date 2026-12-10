@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { isEn, t } from "./i18n";
 import type { GuardConfig } from "./types";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -11,11 +12,15 @@ function renderGuard(cfg: GuardConfig): void {
 
   const stat = $("guard-stat");
   if (!cfg.enabled) {
-    stat.textContent = "Đang tắt (0 MB nền)";
+    stat.textContent = t("guard_off");
   } else if (cfg.auto_runs > 0) {
-    stat.textContent = `Đang bật (đã tự xả ${cfg.auto_runs} lần, gần nhất -${cfg.last_auto_freed_mb.toFixed(0)} MB)`;
+    stat.textContent = isEn()
+      ? `Active (${cfg.auto_runs} runs, last -${cfg.last_auto_freed_mb.toFixed(0)} MB)`
+      : `Đang bật (đã tự xả ${cfg.auto_runs} lần, gần nhất -${cfg.last_auto_freed_mb.toFixed(0)} MB)`;
   } else {
-    stat.textContent = `Đang bật (tự xả khi ≥ ${cfg.threshold_pct}%)`;
+    stat.textContent = isEn()
+      ? `Active (auto-trim at ≥ ${cfg.threshold_pct}%)`
+      : `Đang bật (tự xả khi ≥ ${cfg.threshold_pct}%)`;
   }
 }
 
@@ -41,8 +46,12 @@ export function bindGuardControls(
       renderGuard(saved);
       onNotify(
         saved.enabled
-          ? `Đã bật Auto-Guard (≥ ${saved.threshold_pct}%, lặp mỗi ${saved.cooldown_mins} phút). Đóng cửa sổ sẽ ẩn xuống khay (~6 MB).`
-          : "Đã tắt Auto-Guard (đóng cửa sổ sẽ thoát hẳn 0 MB nền).",
+          ? isEn()
+            ? `Auto-Guard enabled (≥ ${saved.threshold_pct}%, every ${saved.cooldown_mins} min). Closing hides to tray (~6 MB).`
+            : `Đã bật Auto-Guard (≥ ${saved.threshold_pct}%, lặp mỗi ${saved.cooldown_mins} phút). Đóng cửa sổ sẽ ẩn xuống khay (~6 MB).`
+          : isEn()
+            ? "Auto-Guard disabled (closing exits completely — 0 MB idle)."
+            : "Đã tắt Auto-Guard (đóng cửa sổ sẽ thoát hẳn 0 MB nền).",
         "ok"
       );
     } catch (err) {

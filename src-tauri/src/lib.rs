@@ -134,8 +134,14 @@ async fn install_github_update(
         .await
         .map_err(|e| e.to_string())??;
     state.force_exit.store(true, Ordering::SeqCst);
+    guard::remove_tray(&app);
     app.exit(0);
     Ok(())
+}
+
+#[tauri::command]
+fn set_tray_language(app: tauri::AppHandle, lang: String) {
+    guard::update_tray_language(&app, &lang);
 }
 
 #[tauri::command]
@@ -156,6 +162,7 @@ fn relaunch_as_admin(app: tauri::AppHandle, state: State<'_, Arc<GuardState>>) -
         }
     } else {
         state.force_exit.store(true, Ordering::SeqCst);
+        guard::remove_tray(&app);
         app.exit(0);
     }
     Ok(())
@@ -169,6 +176,9 @@ pub fn run() {
     let exit_state = guard_state.clone();
 
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            guard::show_or_recreate_main_window(app);
+        }))
         .manage(guard_state)
         .setup(move |app| {
             guard::setup_tray(app.handle(), tray_state)?;
@@ -192,16 +202,19 @@ pub fn run() {
             check_github_update,
             install_github_update,
             open_taskbar_settings,
-            relaunch_as_admin
+            relaunch_as_admin,
+            set_tray_language
         ])
         .build(tauri::generate_context!())
         .expect("failed to build LNTRAM application");
 
-    app.run(move |_app_handle, event| {
+    app.run(move |app_handle, event| {
         if let RunEvent::ExitRequested { api, .. } = event {
             // Hybrid Tray: when Auto-Guard is ON, WebView2 is destroyed on close while pure Rust stays (~6 MB)
             if exit_state.is_enabled() && !exit_state.force_exit.load(Ordering::SeqCst) {
                 api.prevent_exit();
+            } else {
+                guard::remove_tray(app_handle);
             }
         }
     });

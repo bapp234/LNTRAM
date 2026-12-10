@@ -1,0 +1,261 @@
+import { invoke } from "@tauri-apps/api/core";
+import { CLEANER_EN, TWEAKS_EN, translateAlertEn } from "./i18n_data";
+import type { CleanTargetInfo, TweakStatus } from "./types";
+
+export type Lang = "vi" | "en";
+
+const STORAGE_KEY = "lntram_lang";
+
+const DICT: Record<Lang, Record<string, string>> = {
+  vi: {
+    tab_overview: "Tổng quan",
+    tab_optimizer: "Tối ưu",
+    tab_services: "App khởi động",
+    tab_cleaner: "Dọn ổ đĩa",
+    tab_backup: "Khôi phục",
+    checking: "Đang kiểm tra",
+    admin_ok: "Admin",
+    admin_missing: "Chưa có Admin",
+    btn_admin: "Chạy quyền Admin",
+    btn_refresh: "Làm mới",
+    mem_in_use: "Bộ nhớ đang dùng",
+    ram_free_prefix: "Trống",
+    btn_trim_light: "Giải phóng nhẹ",
+    btn_trim_light_busy: "Đang giải phóng",
+    btn_trim_deep: "Xả sâu (RAMMap)",
+    btn_trim_deep_busy: "Đang xả sâu",
+    target_title: "Mốc 3.0 GB sau khởi động",
+    guard_label: "Auto-Guard (Khay hệ thống, tắt WebView2 ~6 MB)",
+    guard_threshold: "Ngưỡng",
+    guard_interval: "Lặp",
+    guard_mode: "Mức",
+    min_unit: "phút",
+    mode_light: "Nhẹ",
+    mode_deep: "Xả sâu",
+    guard_off: "Đang tắt (0 MB nền)",
+    hw_os: "Hệ điều hành",
+    hw_disk: "Ổ đĩa C:",
+    state_on: "Đang bật",
+    state_running: "Đang chạy",
+    state_off: "Đã tắt",
+    hw_alerts: "Lưu ý phần cứng",
+    top_apps: "Ứng dụng dùng nhiều RAM",
+    procs_unit: "tiến trình",
+    col_app: "Ứng dụng",
+    col_procs: "Tiến trình",
+    col_mem: "Bộ nhớ",
+    prof_safe: "An toàn",
+    prof_multi: "Đa nhiệm 4–8GB",
+    prof_full: "Tối đa (≤ 3GB)",
+    btn_widgets: "Tắt Widgets",
+    btn_apply: "Áp dụng",
+    btn_apply_busy: "Đang áp dụng",
+    est_done: "Đã tối ưu hết mục chọn",
+    est_prefix: "Ước tính",
+    chip_applied: "Đã bật",
+    chip_warn: "Cảnh báo",
+    chip_reboot: "Cần Restart",
+    chip_instant: "Ăn ngay",
+    startup_head: "Tự khởi động cùng Windows",
+    items_unit: "mục",
+    col_name: "Tên",
+    col_loc: "Nhánh",
+    col_path: "Đường dẫn",
+    startup_empty: "Không có ứng dụng tự khởi động nào.",
+    btn_disable: "Tắt",
+    svc_head: "Dịch vụ nền & OEM (bật/tắt lẻ)",
+    col_svc: "Dịch vụ",
+    col_status: "Trạng thái",
+    col_start: "Khởi động",
+    col_role: "Vai trò",
+    btn_to_manual: "Chuyển Manual",
+    btn_to_auto: "Bật Auto",
+    all_drives: "Tất cả ổ",
+    drive_prefix: "Ổ",
+    not_scanned: "Chưa quét",
+    btn_scan: "Quét rác",
+    btn_scan_busy: "Đang quét",
+    btn_clean: "Dọn mục đã chọn",
+    btn_clean_busy: "Đang dọn",
+    col_junk: "Hạng mục rác",
+    col_drive: "Ổ đĩa",
+    col_files: "Số file",
+    col_size: "Dung lượng",
+    clean_placeholder: 'Bấm "Quét rác" để kiểm tra toàn bộ các ổ đĩa.',
+    clean_found: "Phát hiện",
+    clean_empty: "Không có hạng mục rác nào trên ổ",
+    backup_head: "Bản sao lưu gốc",
+    backup_empty: "Chưa có bản sao lưu. Bản sao lưu tự tạo khi bạn áp dụng tối ưu lần đầu.",
+    ram_before: "RAM trước tối ưu",
+    ram_now: "RAM hiện tại",
+    backed_up: "Đã sao lưu",
+    btn_restore: "Khôi phục nguyên bản",
+    btn_restore_busy: "Đang khôi phục",
+    upd_head: "Cập nhật phần mềm",
+    upd_desc: "Tự động kiểm tra và tải bản mới từ GitHub Releases.",
+    btn_upd_busy: "Đang kiểm tra",
+    btn_install_now: "Cài đặt ngay",
+    loading: "Đang tải...",
+  },
+  en: {
+    tab_overview: "Overview",
+    tab_optimizer: "Optimizer",
+    tab_services: "Startup & Services",
+    tab_cleaner: "Disk Cleaner",
+    tab_backup: "Restore",
+    checking: "Checking",
+    admin_ok: "Admin",
+    admin_missing: "No Admin",
+    btn_admin: "Run as Admin",
+    btn_refresh: "Refresh",
+    mem_in_use: "Memory in use",
+    ram_free_prefix: "Free",
+    btn_trim_light: "Light Trim",
+    btn_trim_light_busy: "Trimming",
+    btn_trim_deep: "Deep Purge (RAMMap)",
+    btn_trim_deep_busy: "Purging",
+    target_title: "3.0 GB post-boot target",
+    guard_label: "Auto-Guard (System Tray, closes WebView2 ~6 MB)",
+    guard_threshold: "Threshold",
+    guard_interval: "Interval",
+    guard_mode: "Mode",
+    min_unit: "min",
+    mode_light: "Light",
+    mode_deep: "Deep",
+    guard_off: "Disabled (0 MB idle)",
+    hw_os: "Operating System",
+    hw_disk: "Drive C:",
+    state_on: "Enabled",
+    state_running: "Running",
+    state_off: "Disabled",
+    hw_alerts: "Hardware Notes",
+    top_apps: "Top Memory Processes",
+    procs_unit: "processes",
+    col_app: "Application",
+    col_procs: "Processes",
+    col_mem: "Memory",
+    prof_safe: "Safe",
+    prof_multi: "Multitask 4–8GB",
+    prof_full: "Maximum (≤ 3GB)",
+    btn_widgets: "Widgets Settings",
+    btn_apply: "Apply",
+    btn_apply_busy: "Applying",
+    est_done: "Selected tweaks already applied",
+    est_prefix: "Est.",
+    chip_applied: "Applied",
+    chip_warn: "Caution",
+    chip_reboot: "Reboot",
+    chip_instant: "Instant",
+    startup_head: "Windows Startup Apps",
+    items_unit: "items",
+    col_name: "Name",
+    col_loc: "Source",
+    col_path: "Command / Path",
+    startup_empty: "No startup applications found.",
+    btn_disable: "Disable",
+    svc_head: "Background & OEM Services (individual toggle)",
+    col_svc: "Service",
+    col_status: "Status",
+    col_start: "Startup",
+    col_role: "Description",
+    btn_to_manual: "Set Manual",
+    btn_to_auto: "Set Auto",
+    all_drives: "All Drives",
+    drive_prefix: "Drive",
+    not_scanned: "Not scanned",
+    btn_scan: "Scan Junk",
+    btn_scan_busy: "Scanning",
+    btn_clean: "Clean Selected",
+    btn_clean_busy: "Cleaning",
+    col_junk: "Category",
+    col_drive: "Drive",
+    col_files: "Files",
+    col_size: "Size",
+    clean_placeholder: 'Click "Scan Junk" to inspect all local drives.',
+    clean_found: "Found",
+    clean_empty: "No junk items found on drive",
+    backup_head: "Original Snapshot Backup",
+    backup_empty: "No backup yet. A snapshot is created automatically on your first Apply.",
+    ram_before: "RAM Before",
+    ram_now: "Current RAM",
+    backed_up: "Backed Up",
+    btn_restore: "Restore Defaults",
+    btn_restore_busy: "Restoring",
+    upd_head: "Software Update",
+    upd_desc: "Automatically check and download the latest version from GitHub Releases.",
+    btn_upd_busy: "Checking",
+    btn_install_now: "Install Now",
+    loading: "Loading...",
+  },
+};
+
+function detectDefaultLang(): Lang {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved === "vi" || saved === "en") return saved;
+  return navigator.language.toLowerCase().startsWith("vi") ? "vi" : "en";
+}
+
+let currentLang: Lang = detectDefaultLang();
+
+export function getLang(): Lang {
+  return currentLang;
+}
+
+export function isEn(): boolean {
+  return currentLang === "en";
+}
+
+export function t(key: string): string {
+  return DICT[currentLang][key] ?? DICT.vi[key] ?? key;
+}
+
+export function setLang(lang: Lang): void {
+  currentLang = lang;
+  localStorage.setItem(STORAGE_KEY, lang);
+  applyStaticI18n();
+  void invoke("set_tray_language", { lang }).catch(() => {});
+}
+
+export function applyStaticI18n(): void {
+  document.documentElement.lang = currentLang;
+  document.querySelectorAll<HTMLElement>("[data-i18n]").forEach((el) => {
+    const key = el.dataset.i18n ?? "";
+    if (key) el.textContent = t(key);
+  });
+  const targetMark = document.getElementById("ram-bar-target");
+  if (targetMark) targetMark.title = t("target_title");
+
+  document.querySelectorAll<HTMLOptionElement>("#guard-cooldown option").forEach((opt) => {
+    opt.textContent = `${opt.value} ${t("min_unit")}`;
+  });
+
+  const btnLang = document.getElementById("btn-lang");
+  if (btnLang) {
+    btnLang.textContent = currentLang === "vi" ? "EN" : "VI";
+    btnLang.title = currentLang === "vi" ? "Switch to English" : "Chuyển sang Tiếng Việt";
+  }
+}
+
+export function localizeTweak(tw: TweakStatus): TweakStatus {
+  if (currentLang === "vi") return tw;
+  const en = TWEAKS_EN[tw.id];
+  if (!en) return tw;
+  return { ...tw, name: en.name, description: en.description, limitation: en.limitation };
+}
+
+export function localizeCleanTarget(item: CleanTargetInfo): CleanTargetInfo {
+  if (currentLang === "vi") return item;
+  if (item.id.startsWith("recycle_")) {
+    return {
+      ...item,
+      label: `Recycle Bin (${item.drive})`,
+      note: "Permanently deletes files in this drive's Recycle Bin",
+    };
+  }
+  const en = CLEANER_EN[item.id];
+  return en ? { ...item, label: en.label, note: en.note } : item;
+}
+
+export function localizeAlert(msg: string): string {
+  return currentLang === "en" ? translateAlertEn(msg) : msg;
+}

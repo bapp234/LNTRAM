@@ -97,15 +97,34 @@ fn update_tray_ram(app: &AppHandle, pct: u32, used_gb: f64, total_gb: f64) {
     }
 }
 
-pub fn setup_tray(app: &AppHandle, state: Arc<GuardState>) -> tauri::Result<()> {
-    let open_i = MenuItemBuilder::with_id("open", "Mở LNTRAM").build(app)?;
-    let light_i = MenuItemBuilder::with_id("trim_light", "Giải phóng nhẹ").build(app)?;
-    let deep_i = MenuItemBuilder::with_id("trim_deep", "Xả sâu (RAMMap)").build(app)?;
-    let quit_i = MenuItemBuilder::with_id("quit", "Thoát hẳn (0 MB nền)").build(app)?;
+pub fn remove_tray(app: &AppHandle) {
+    let _ = app.remove_tray_by_id(TRAY_ID);
+}
 
-    let menu = MenuBuilder::new(app)
+fn build_tray_menu(app: &AppHandle, is_en: bool) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    let (open_lbl, light_lbl, deep_lbl, quit_lbl) = if is_en {
+        ("Open LNTRAM", "Light Trim", "Deep Purge (RAMMap)", "Quit (0 MB idle)")
+    } else {
+        ("Mở LNTRAM", "Giải phóng nhẹ", "Xả sâu (RAMMap)", "Thoát hẳn (0 MB nền)")
+    };
+    let open_i = MenuItemBuilder::with_id("open", open_lbl).build(app)?;
+    let light_i = MenuItemBuilder::with_id("trim_light", light_lbl).build(app)?;
+    let deep_i = MenuItemBuilder::with_id("trim_deep", deep_lbl).build(app)?;
+    let quit_i = MenuItemBuilder::with_id("quit", quit_lbl).build(app)?;
+    MenuBuilder::new(app)
         .items(&[&open_i, &light_i, &deep_i, &quit_i])
-        .build()?;
+        .build()
+}
+
+pub fn update_tray_language(app: &AppHandle, lang: &str) {
+    let is_en = lang.eq_ignore_ascii_case("en");
+    if let (Some(tray), Ok(menu)) = (app.tray_by_id(TRAY_ID), build_tray_menu(app, is_en)) {
+        let _ = tray.set_menu(Some(menu));
+    }
+}
+
+pub fn setup_tray(app: &AppHandle, state: Arc<GuardState>) -> tauri::Result<()> {
+    let menu = build_tray_menu(app, false)?;
 
     let mut sys = System::new();
     sys.refresh_memory();
@@ -143,6 +162,7 @@ pub fn setup_tray(app: &AppHandle, state: Arc<GuardState>) -> tauri::Result<()> 
             }
             "quit" => {
                 st_menu.force_exit.store(true, Ordering::SeqCst);
+                remove_tray(app_handle);
                 app_handle.exit(0);
             }
             _ => {}
