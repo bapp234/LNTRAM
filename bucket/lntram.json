@@ -6,7 +6,7 @@
     "architecture": {
         "64bit": {
             "url": "https://github.com/bapp234/LNTRAM/releases/download/v0.6.0/LNTRAM.exe",
-            "hash": "PENDING_RELEASE_SHA256"
+            "hash": "3360cb0562b8827213e8d431e7ec17faa2ea89385d76f197d5036318cf5b7082"
         }
     },
     "bin": "LNTRAM.exe",

@@ -7,6 +7,6 @@ ElevationRequirement: elevationRequired
 Installers:
   - Architecture: x64
     InstallerUrl: https://github.com/bapp234/LNTRAM/releases/download/v0.6.0/LNTRAM.exe
-    InstallerSha256: PENDING_RELEASE_SHA256
+    InstallerSha256: 3360CB0562B8827213E8D431E7EC17FAA2EA89385D76F197D5036318CF5B7082
 ManifestType: installer
 ManifestVersion: 1.6.0
