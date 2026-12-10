@@ -152,3 +152,24 @@ export interface SchedulerConfig {
   hybrid_cpu_detected: boolean;
   e_core_count: number;
 }
+
+export interface FrozenAppInfo {
+  name: string;
+  pid_count: number;
+  saved_mb: number;
+}
+
+export interface FreezeConfig {
+  enabled: boolean;
+  idle_mins: number;
+  exempt: string[];
+  frozen_apps: FrozenAppInfo[];
+  total_saved_mb: number;
+}
+
+export interface NetworkStatus {
+  adapter_name: string;
+  current_dns: string;
+  dns_preset: string;
+  tcp_nodelay: boolean;
+}

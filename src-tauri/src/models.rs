@@ -302,3 +302,63 @@ impl Default for SchedulerConfig {
         }
     }
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FrozenAppInfo {
+    pub name: String,
+    pub pid_count: u32,
+    pub saved_mb: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FreezeConfig {
+    pub enabled: bool,
+    pub idle_mins: u32,
+    pub exempt: Vec<String>,
+    #[serde(default)]
+    pub frozen_apps: Vec<FrozenAppInfo>,
+    #[serde(default)]
+    pub total_saved_mb: f64,
+}
+
+impl FreezeConfig {
+    pub fn default_exempt() -> Vec<String> {
+        vec![
+            "spotify",
+            "discord",
+            "obs64",
+            "zoom",
+            "ms-teams",
+            "idman",
+            "qbittorrent",
+            "vlc",
+            "foobar2000",
+            "chrome",
+            "msedge",
+            "brave",
+        ]
+        .into_iter()
+        .map(String::from)
+        .collect()
+    }
+}
+
+impl Default for FreezeConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            idle_mins: 5,
+            exempt: Self::default_exempt(),
+            frozen_apps: Vec::new(),
+            total_saved_mb: 0.0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct NetworkStatus {
+    pub adapter_name: String,
+    pub current_dns: String,
+    pub dns_preset: String,
+    pub tcp_nodelay: bool,
+}

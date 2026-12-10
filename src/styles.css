@@ -428,6 +428,42 @@ body {
 }
 .txt-area:focus { border-color: var(--accent); }
 
+.net-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.net-meta { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.freeze-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.inp-text {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text);
+  padding: 4px 8px;
+  font-size: 12px;
+  width: 210px;
+  outline: none;
+}
+.inp-text:focus { border-color: var(--accent); }
+.frozen-list { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 26px; }
+.frozen-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(76, 141, 255, 0.1);
+  border: 1px solid rgba(76, 141, 255, 0.35);
+  font-size: 12px;
+}
+
 .skeleton-cell { padding: 14px 16px; }
 .skel {
   height: 16px;

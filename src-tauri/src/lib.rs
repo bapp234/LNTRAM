@@ -1,6 +1,8 @@
 mod cleaner;
+mod freezer;
 mod guard;
 mod models;
+mod net_ops;
 mod ram_trim;
 mod scheduler;
 mod scheduler_win;
@@ -13,10 +15,12 @@ mod updater;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
+use freezer::FreezerState;
 use guard::GuardState;
 use models::{
-    ApplyResult, BackupInfo, CleanRunResult, CleanSummary, GuardConfig, SchedulerConfig,
-    StartupAndServices, SystemSnapshot, TrimResult, TweakStatus, UpdateCheckResult,
+    ApplyResult, BackupInfo, CleanRunResult, CleanSummary, FreezeConfig, GuardConfig, NetworkStatus,
+    SchedulerConfig, StartupAndServices, SystemSnapshot, TrimResult, TweakStatus,
+    UpdateCheckResult,
 };
 use scheduler::SchedulerState;
 use tauri::{Manager, RunEvent, State};
@@ -135,6 +139,66 @@ fn reset_scheduler_defaults(state: State<'_, Arc<SchedulerState>>) -> Result<Sch
 }
 
 #[tauri::command]
+fn get_freeze_config(state: State<'_, Arc<FreezerState>>) -> FreezeConfig {
+    state.get_config()
+}
+
+#[tauri::command]
+fn set_freeze_config(
+    state: State<'_, Arc<FreezerState>>,
+    config: FreezeConfig,
+) -> Result<FreezeConfig, String> {
+    state.update_config(config)
+}
+
+#[tauri::command]
+async fn freeze_app(state: State<'_, Arc<FreezerState>>, name: String) -> Result<FreezeConfig, String> {
+    let st = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || st.freeze_app_by_name(&name))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn resume_app(state: State<'_, Arc<FreezerState>>, name: String) -> FreezeConfig {
+    state.resume_app_by_name(&name)
+}
+
+#[tauri::command]
+fn resume_all_apps(state: State<'_, Arc<FreezerState>>) -> FreezeConfig {
+    state.resume_all_now();
+    state.get_config()
+}
+
+#[tauri::command]
+async fn get_network_status() -> Result<NetworkStatus, String> {
+    tauri::async_runtime::spawn_blocking(net_ops::get_network_status)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn set_dns_preset(preset: String) -> Result<NetworkStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || net_ops::set_dns_preset(&preset))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn set_tcp_nodelay(enable: bool) -> Result<NetworkStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || net_ops::set_tcp_nodelay(enable))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn flush_dns() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(net_ops::flush_dns)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn scan_junk() -> Result<CleanSummary, String> {
     tauri::async_runtime::spawn_blocking(cleaner::scan_junk)
         .await
@@ -160,6 +224,7 @@ async fn install_github_update(
     app: tauri::AppHandle,
     state: State<'_, Arc<GuardState>>,
     sched: State<'_, Arc<SchedulerState>>,
+    freezer: State<'_, Arc<FreezerState>>,
     download_url: String,
 ) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || updater::download_and_apply_update(&download_url))
@@ -168,6 +233,8 @@ async fn install_github_update(
     state.force_exit.store(true, Ordering::SeqCst);
     sched.stop_flag.store(true, Ordering::SeqCst);
     sched.restore_all_now();
+    freezer.stop_flag.store(true, Ordering::SeqCst);
+    freezer.resume_all_now();
     guard::remove_tray(&app);
     app.exit(0);
     Ok(())
@@ -227,12 +294,27 @@ fn relaunch_as_admin(app: tauri::AppHandle, state: State<'_, Arc<GuardState>>) -
 pub fn run() {
     let guard_state = GuardState::new();
     let sched_state = SchedulerState::new();
+    let freeze_state = FreezerState::new();
+
+    // Safety net: ensure all frozen apps & throttled processes resume if LNTRAM panics
+    let panic_freeze = freeze_state.clone();
+    let panic_sched = sched_state.clone();
+    let prev_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        panic_freeze.resume_all_now();
+        panic_sched.restore_all_now();
+        prev_hook(info);
+    }));
+
     let tray_state = guard_state.clone();
     let tray_sched = sched_state.clone();
+    let tray_freeze = freeze_state.clone();
     let bg_state = guard_state.clone();
     let bg_sched = sched_state.clone();
+    let bg_freeze = freeze_state.clone();
     let exit_state = guard_state.clone();
     let exit_sched = sched_state.clone();
+    let exit_freeze = freeze_state.clone();
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -240,10 +322,12 @@ pub fn run() {
         }))
         .manage(guard_state)
         .manage(sched_state)
+        .manage(freeze_state)
         .setup(move |app| {
-            guard::setup_tray(app.handle(), tray_state, tray_sched)?;
+            guard::setup_tray(app.handle(), tray_state, tray_sched, tray_freeze)?;
             guard::spawn_guard_thread(app.handle().clone(), bg_state);
             scheduler::spawn_scheduler_thread(bg_sched);
+            freezer::spawn_freezer_thread(bg_freeze);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -262,6 +346,15 @@ pub fn run() {
             get_scheduler_config,
             set_scheduler_config,
             reset_scheduler_defaults,
+            get_freeze_config,
+            set_freeze_config,
+            freeze_app,
+            resume_app,
+            resume_all_apps,
+            get_network_status,
+            set_dns_preset,
+            set_tcp_nodelay,
+            flush_dns,
             scan_junk,
             run_clean,
             check_github_update,
@@ -278,13 +371,18 @@ pub fn run() {
 
     app.run(move |app_handle, event| {
         if let RunEvent::ExitRequested { api, .. } = event {
-            // Hybrid Tray: keep pure-Rust core (~6 MB) when Auto-Guard OR CPU Scheduler is active
-            let keep_bg = exit_state.is_enabled() || exit_sched.is_enabled();
+            // Hybrid Tray: keep pure-Rust core (~6 MB) when Auto-Guard, Scheduler, or Smart Freeze is active
+            let keep_bg = exit_state.is_enabled()
+                || exit_sched.is_enabled()
+                || exit_freeze.is_enabled()
+                || exit_freeze.has_frozen();
             if keep_bg && !exit_state.force_exit.load(Ordering::SeqCst) {
                 api.prevent_exit();
             } else {
                 exit_sched.stop_flag.store(true, Ordering::SeqCst);
                 exit_sched.restore_all_now();
+                exit_freeze.stop_flag.store(true, Ordering::SeqCst);
+                exit_freeze.resume_all_now();
                 guard::remove_tray(app_handle);
             }
         }

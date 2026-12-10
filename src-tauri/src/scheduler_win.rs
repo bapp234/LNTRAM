@@ -1,10 +1,14 @@
 use std::ffi::c_void;
 use std::ptr::null_mut;
 use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
-use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+use windows_sys::Win32::System::ProcessStatus::K32EmptyWorkingSet;
+use windows_sys::Win32::System::Threading::{
+    OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_QUOTA,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
 
 const PROCESS_SET_INFORMATION: u32 = 0x0200;
+const PROCESS_SUSPEND_RESUME: u32 = 0x0800;
 const PROCESS_POWER_THROTTLING: u32 = 4;
 const PROCESS_POWER_THROTTLING_CURRENT_VERSION: u32 = 1;
 const PROCESS_POWER_THROTTLING_EXECUTION_SPEED: u32 = 1;
@@ -52,6 +56,8 @@ extern "system" {
         process_information: *const c_void,
         process_information_length: u32,
     ) -> i32;
+    fn NtSuspendProcess(process_handle: HANDLE) -> i32;
+    fn NtResumeProcess(process_handle: HANDLE) -> i32;
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -238,6 +244,49 @@ pub fn set_process_affinity(pid: u32, mask: usize) -> bool {
             return false;
         }
         let ok = SetProcessAffinityMask(handle, mask) != 0;
+        CloseHandle(handle);
+        ok
+    }
+}
+
+/// Suspends all threads of a process (0% CPU, 0% Disk, RAM stays locked after trim).
+pub fn suspend_process(pid: u32) -> bool {
+    unsafe {
+        let handle = OpenProcess(PROCESS_SUSPEND_RESUME, 0, pid);
+        if handle.is_null() {
+            return false;
+        }
+        let status = NtSuspendProcess(handle);
+        CloseHandle(handle);
+        status == 0
+    }
+}
+
+/// Resumes a suspended process in < 1ms.
+pub fn resume_process(pid: u32) -> bool {
+    unsafe {
+        let handle = OpenProcess(PROCESS_SUSPEND_RESUME, 0, pid);
+        if handle.is_null() {
+            return false;
+        }
+        let status = NtResumeProcess(handle);
+        CloseHandle(handle);
+        status == 0
+    }
+}
+
+/// Empties working set of a single process (used right after suspend to lock low RAM).
+pub fn trim_single_process_ws(pid: u32) -> bool {
+    unsafe {
+        let handle = OpenProcess(
+            PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SET_QUOTA,
+            0,
+            pid,
+        );
+        if handle.is_null() {
+            return false;
+        }
+        let ok = K32EmptyWorkingSet(handle) != 0;
         CloseHandle(handle);
         ok
     }

@@ -9,6 +9,7 @@ use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
+use crate::freezer::FreezerState;
 use crate::models::GuardConfig;
 use crate::scheduler::SchedulerState;
 use crate::{ram_trim, tray_icon};
@@ -143,6 +144,7 @@ pub fn setup_tray(
     app: &AppHandle,
     state: Arc<GuardState>,
     sched: Arc<SchedulerState>,
+    freezer: Arc<FreezerState>,
 ) -> tauri::Result<()> {
     let menu = build_tray_menu(app, false)?;
 
@@ -161,6 +163,7 @@ pub fn setup_tray(
 
     let st_menu = state.clone();
     let sched_menu = sched.clone();
+    let freeze_menu = freezer.clone();
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(init_icon)
         .tooltip(init_tip)
@@ -185,6 +188,8 @@ pub fn setup_tray(
                 st_menu.force_exit.store(true, Ordering::SeqCst);
                 sched_menu.stop_flag.store(true, Ordering::SeqCst);
                 sched_menu.restore_all_now();
+                freeze_menu.stop_flag.store(true, Ordering::SeqCst);
+                freeze_menu.resume_all_now();
                 remove_tray(app_handle);
                 app_handle.exit(0);
             }

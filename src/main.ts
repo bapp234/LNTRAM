@@ -10,6 +10,7 @@ import type {
   TrimResult,
   UpdateCheckResult,
 } from "./types";
+import { bindFreezeAndNetControls, loadFreezeConfig, loadNetworkStatus } from "./freeze_net_ui";
 import { bindGuardControls, loadGuardConfig } from "./guard_ui";
 import { bindHardwareControls } from "./hw_ui";
 import { applyStaticI18n, getLang, isEn, setLang, t } from "./i18n";
@@ -182,9 +183,11 @@ async function loadActiveTab(): Promise<void> {
   setProgress(true, t("loading"));
   try {
     if (activeTab === "overview") await loadOverview();
-    else if (activeTab === "optimizer") await loadTweaks();
-    else if (activeTab === "scheduler") await loadSchedulerConfig();
-    else if (activeTab === "services") await loadServices();
+    else if (activeTab === "optimizer") {
+      await Promise.all([loadTweaks(), loadNetworkStatus()]);
+    } else if (activeTab === "scheduler") {
+      await Promise.all([loadSchedulerConfig(), loadFreezeConfig()]);
+    } else if (activeTab === "services") await loadServices();
     else if (activeTab === "cleaner" && cleanCache) {
       renderCleanSummary(cleanCache, activeDriveFilter);
       bindDriveFilter();
@@ -364,6 +367,10 @@ $("btn-trim-light").addEventListener("click", () => void runTrim("light"));
 $("btn-trim-deep").addEventListener("click", () => void runTrim("deep"));
 bindGuardControls(showNotice);
 bindSchedulerControls(showNotice);
+bindFreezeAndNetControls({
+  onNotify: showNotice,
+  onProgress: (active, label = "") => setProgress(active, label),
+});
 bindHardwareControls({
   onNotify: showNotice,
   onProgress: (active, label = "") => setProgress(active, label),

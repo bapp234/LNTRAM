@@ -14,14 +14,14 @@
         <nav class="tabs" role="tablist">
           <button class="tab active" data-tab="overview" data-i18n="tab_overview">Tổng quan</button>
           <button class="tab" data-tab="optimizer" data-i18n="tab_optimizer">Tối ưu</button>
-          <button class="tab" data-tab="scheduler" data-i18n="tab_scheduler">CPU &amp; Game</button>
+          <button class="tab" data-tab="scheduler" data-i18n="tab_scheduler">CPU &amp; Freeze</button>
           <button class="tab" data-tab="services" data-i18n="tab_services">App khởi động</button>
           <button class="tab" data-tab="cleaner" data-i18n="tab_cleaner">Dọn ổ đĩa</button>
           <button class="tab" data-tab="backup" data-i18n="tab_backup">Khôi phục</button>
         </nav>
       </div>
       <div class="header-right">
-        <span id="app-ver" class="status-tag tabular">v0.3.0</span>
+        <span id="app-ver" class="status-tag tabular">v0.4.0</span>
         <span id="admin-state" class="status-tag" data-i18n="checking">Đang kiểm tra</span>
         <button id="btn-admin" class="btn subtle hidden" data-i18n="btn_admin">Chạy quyền Admin</button>
         <button id="btn-lang" class="btn subtle sm" title="Switch language">EN</button>
@@ -174,6 +174,30 @@
           <button class="cat-pill" data-cat="advanced" data-i18n="cat_advanced">Nâng cao</button>
         </div>
 
+        <div class="net-bar">
+          <div class="net-meta">
+            <strong data-i18n="net_title">Mạng &amp; DNS nhanh</strong>
+            <span id="net-adapter" class="chip">Wi-Fi</span>
+            <span id="net-dns-cur" class="muted-label tabular">--</span>
+          </div>
+          <div class="guard-controls">
+            <label class="guard-field">
+              <span>DNS</span>
+              <select id="net-dns-preset" class="sel">
+                <option value="dhcp" data-i18n="dns_dhcp">Mặc định (ISP)</option>
+                <option value="cloudflare">Cloudflare (1.1.1.1)</option>
+                <option value="google">Google (8.8.8.8)</option>
+                <option value="quad9">Quad9 (9.9.9.9)</option>
+              </select>
+            </label>
+            <label class="guard-toggle">
+              <input id="net-tcp-nodelay" type="checkbox" />
+              <span>TCPNoDelay</span>
+            </label>
+            <button id="btn-flush-dns" class="btn subtle sm">Flush DNS</button>
+          </div>
+        </div>
+
         <div id="tweaks-list" class="tweak-groups">
           <div class="skeleton-cell"><div class="skel"></div></div>
         </div>
@@ -252,6 +276,38 @@
             <label class="sched-list-field">
               <span class="muted-label" data-i18n="sched_ba_lbl">Game &amp; App nặng kích hoạt Auto Boost</span>
               <textarea id="sched-boost-apps" class="txt-area" rows="2"></textarea>
+            </label>
+          </div>
+        </div>
+
+        <div class="block">
+          <div class="block-head">
+            <label class="guard-toggle">
+              <input id="freeze-enabled" type="checkbox" />
+              <span data-i18n="freeze_head">Smart Freeze (Đóng băng app nền khóa cứng RAM, bấm lại rã đông &lt; 1ms)</span>
+            </label>
+            <div class="toolbar-right">
+              <span id="freeze-stat" class="muted-label tabular">--</span>
+              <button id="btn-resume-all" class="btn danger sm" data-i18n="freeze_resume_all">Rã đông tất cả</button>
+            </div>
+          </div>
+          <div class="sched-lists-body">
+            <div class="freeze-row">
+              <label class="guard-field">
+                <span data-i18n="freeze_idle_lbl">Tự đóng băng sau</span>
+                <input id="freeze-idle-mins" class="inp-num tabular" type="number" min="1" max="60" step="1" value="5" />
+                <span data-i18n="min_unit">phút</span>
+              </label>
+              <div class="inp-pair">
+                <input id="freeze-manual-inp" class="inp-text" type="text" placeholder="vd: zalo, capcut, photoshop" />
+                <button id="btn-freeze-now" class="btn sm" data-i18n="freeze_now">Đóng băng ngay</button>
+              </div>
+              <button id="btn-freeze-save" class="btn subtle sm" data-i18n="freeze_save">Lưu miễn trừ</button>
+            </div>
+            <div id="frozen-apps-list" class="frozen-list"></div>
+            <label class="sched-list-field">
+              <span class="muted-label" data-i18n="freeze_exempt_lbl">Miễn trừ không đóng băng (trình duyệt chính, nghe nhạc, call, tải file)</span>
+              <textarea id="freeze-exempt" class="txt-area" rows="2"></textarea>
             </label>
           </div>
         </div>
@@ -336,7 +392,7 @@
         <div class="block">
           <div class="block-head">
             <span data-i18n="upd_head">Cập nhật phần mềm</span>
-            <span id="update-ver-tag" class="muted-label tabular">v0.3.0</span>
+            <span id="update-ver-tag" class="muted-label tabular">v0.4.0</span>
           </div>
           <div class="backup-body">
             <div class="update-row">
