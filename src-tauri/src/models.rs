@@ -362,3 +362,37 @@ pub struct NetworkStatus {
     pub dns_preset: String,
     pub tcp_nodelay: bool,
 }
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DiskMapEntry {
+    pub name: String,
+    pub path: String,
+    pub is_dir: bool,
+    pub files: u64,
+    pub size_mb: f64,
+    pub pct: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DiskMapResult {
+    pub root_path: String,
+    pub parent_path: Option<String>,
+    pub total_gb: f64,
+    pub entries: Vec<DiskMapEntry>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct UwpAppItem {
+    pub package: String,
+    pub label_vi: String,
+    pub label_en: String,
+    pub note_vi: String,
+    pub note_en: String,
+    pub store_query: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct UwpRemoveResult {
+    pub removed: Vec<String>,
+    pub failed: Vec<String>,
+}

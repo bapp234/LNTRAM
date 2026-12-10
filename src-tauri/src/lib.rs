@@ -1,4 +1,6 @@
+mod bloat_uwp;
 mod cleaner;
+mod disk_map;
 mod freezer;
 mod guard;
 mod models;
@@ -18,9 +20,9 @@ use std::sync::Arc;
 use freezer::FreezerState;
 use guard::GuardState;
 use models::{
-    ApplyResult, BackupInfo, CleanRunResult, CleanSummary, FreezeConfig, GuardConfig, NetworkStatus,
-    SchedulerConfig, StartupAndServices, SystemSnapshot, TrimResult, TweakStatus,
-    UpdateCheckResult,
+    ApplyResult, BackupInfo, CleanRunResult, CleanSummary, DiskMapResult, FreezeConfig, GuardConfig,
+    NetworkStatus, SchedulerConfig, StartupAndServices, SystemSnapshot, TrimResult, TweakStatus,
+    UpdateCheckResult, UwpAppItem, UwpRemoveResult,
 };
 use scheduler::SchedulerState;
 use tauri::{Manager, RunEvent, State};
@@ -199,6 +201,46 @@ async fn flush_dns() -> Result<String, String> {
 }
 
 #[tauri::command]
+async fn scan_disk_map(path: String) -> Result<DiskMapResult, String> {
+    tauri::async_runtime::spawn_blocking(move || disk_map::scan_disk_map(&path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn open_in_explorer(path: String) -> Result<(), String> {
+    disk_map::open_in_explorer(&path)
+}
+
+#[tauri::command]
+async fn scan_uwp_bloat() -> Result<Vec<UwpAppItem>, String> {
+    tauri::async_runtime::spawn_blocking(bloat_uwp::scan_uwp_bloat)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn remove_uwp_packages(packages: Vec<String>) -> Result<UwpRemoveResult, String> {
+    tauri::async_runtime::spawn_blocking(move || bloat_uwp::remove_uwp_packages(packages))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn get_autostart() -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(tweaks::autostart::is_autostart_enabled)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn set_autostart(enable: bool) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || tweaks::autostart::set_autostart(enable))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn scan_junk() -> Result<CleanSummary, String> {
     tauri::async_runtime::spawn_blocking(cleaner::scan_junk)
         .await
@@ -316,6 +358,8 @@ pub fn run() {
     let exit_sched = sched_state.clone();
     let exit_freeze = freeze_state.clone();
 
+    let start_minimized = std::env::args().any(|a| a == "--minimized");
+
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             guard::show_or_recreate_main_window(app);
@@ -328,6 +372,11 @@ pub fn run() {
             guard::spawn_guard_thread(app.handle().clone(), bg_state);
             scheduler::spawn_scheduler_thread(bg_sched);
             freezer::spawn_freezer_thread(bg_freeze);
+            if start_minimized {
+                if let Some(win) = app.get_webview_window("main") {
+                    let _ = win.close();
+                }
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -355,6 +404,12 @@ pub fn run() {
             set_dns_preset,
             set_tcp_nodelay,
             flush_dns,
+            scan_disk_map,
+            open_in_explorer,
+            scan_uwp_bloat,
+            remove_uwp_packages,
+            get_autostart,
+            set_autostart,
             scan_junk,
             run_clean,
             check_github_update,
@@ -371,8 +426,9 @@ pub fn run() {
 
     app.run(move |app_handle, event| {
         if let RunEvent::ExitRequested { api, .. } = event {
-            // Hybrid Tray: keep pure-Rust core (~6 MB) when Auto-Guard, Scheduler, or Smart Freeze is active
-            let keep_bg = exit_state.is_enabled()
+            // Hybrid Tray: keep pure-Rust core (~6 MB) when any background engine or minimized boot is active
+            let keep_bg = start_minimized
+                || exit_state.is_enabled()
                 || exit_sched.is_enabled()
                 || exit_freeze.is_enabled()
                 || exit_freeze.has_frozen();

@@ -16,6 +16,7 @@ import { bindHardwareControls } from "./hw_ui";
 import { applyStaticI18n, getLang, isEn, setLang, t } from "./i18n";
 import { bindSchedulerControls, loadSchedulerConfig } from "./scheduler_ui";
 import { initTweakControls, loadTweaks } from "./tweak_ui";
+import { bindV05Controls, loadAutostart, populateDiskMapDrives } from "./v05_ui";
 import {
   escapeHtml,
   renderBackup,
@@ -136,7 +137,7 @@ async function loadOverview(): Promise<void> {
   lastSnapshot = snap;
   lastRamMb = snap.ram_used_mb;
   renderOverview(snap);
-  await loadGuardConfig();
+  await Promise.all([loadGuardConfig(), loadAutostart()]);
 }
 
 function bindServiceToggles(): void {
@@ -219,6 +220,7 @@ async function scanJunk(): Promise<void> {
   setProgress(true, isEn() ? "Scanning all drives in parallel..." : "Đang quét song song rác trên tất cả các ổ đĩa...");
   try {
     cleanCache = await invoke<CleanSummary>("scan_junk");
+    populateDiskMapDrives(cleanCache.drives.map((d) => d.letter));
     renderCleanSummary(cleanCache, activeDriveFilter);
     bindDriveFilter();
   } catch (err) {
@@ -254,6 +256,7 @@ async function runClean(): Promise<void> {
       "ok"
     );
     cleanCache = await invoke<CleanSummary>("scan_junk");
+    populateDiskMapDrives(cleanCache.drives.map((d) => d.letter));
     renderCleanSummary(cleanCache, activeDriveFilter);
     bindDriveFilter();
     await loadOverview();
@@ -368,6 +371,10 @@ $("btn-trim-deep").addEventListener("click", () => void runTrim("deep"));
 bindGuardControls(showNotice);
 bindSchedulerControls(showNotice);
 bindFreezeAndNetControls({
+  onNotify: showNotice,
+  onProgress: (active, label = "") => setProgress(active, label),
+});
+bindV05Controls({
   onNotify: showNotice,
   onProgress: (active, label = "") => setProgress(active, label),
 });

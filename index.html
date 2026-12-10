@@ -21,7 +21,7 @@
         </nav>
       </div>
       <div class="header-right">
-        <span id="app-ver" class="status-tag tabular">v0.4.0</span>
+        <span id="app-ver" class="status-tag tabular">v0.5.0</span>
         <span id="admin-state" class="status-tag" data-i18n="checking">Đang kiểm tra</span>
         <button id="btn-admin" class="btn subtle hidden" data-i18n="btn_admin">Chạy quyền Admin</button>
         <button id="btn-lang" class="btn subtle sm" title="Switch language">EN</button>
@@ -60,10 +60,16 @@
             <div id="ram-bar-target" class="meter-mark" title="Ngưỡng tự xả Auto-Guard"></div>
           </div>
           <div class="guard-bar">
-            <label class="guard-toggle">
-              <input id="guard-enabled" type="checkbox" />
-              <span data-i18n="guard_label">Auto-Guard (Khay hệ thống, tắt WebView2 ~6 MB)</span>
-            </label>
+            <div class="guard-toggles-row">
+              <label class="guard-toggle">
+                <input id="guard-enabled" type="checkbox" />
+                <span data-i18n="guard_label">Auto-Guard (Khay hệ thống, tắt WebView2 ~6 MB)</span>
+              </label>
+              <label class="guard-toggle">
+                <input id="opt-autostart" type="checkbox" />
+                <span data-i18n="opt_autostart">Chạy cùng Windows (ẩn khay)</span>
+              </label>
+            </div>
             <div class="guard-controls">
               <label class="guard-field">
                 <span data-i18n="guard_trigger">Kiểu</span>
@@ -351,37 +357,89 @@
             </tbody>
           </table>
         </div>
+
+        <div class="block">
+          <div class="block-head">
+            <span><span data-i18n="uwp_head">Gỡ App rác Windows cài sẵn (UWP Bloatware)</span> <span id="uwp-count" class="chip tabular">0</span></span>
+            <div class="toolbar-right">
+              <button id="btn-uwp-scan" class="btn sm" data-i18n="uwp_scan">Quét app rác</button>
+              <button id="btn-uwp-remove" class="btn danger sm" data-i18n="uwp_remove">Gỡ mục đã chọn</button>
+            </div>
+          </div>
+          <table class="table">
+            <tbody id="uwp-tbody">
+              <tr><td colspan="3" class="empty-row" data-i18n="uwp_empty">Bấm "Quét app rác" để kiểm tra các ứng dụng cài sẵn có thể gỡ an toàn.</td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section id="tab-cleaner" class="view">
         <div class="toolbar">
-          <div id="drive-filter" class="segmented">
-            <button class="seg-btn active" data-drive="ALL" data-i18n="all_drives">Tất cả ổ</button>
+          <div id="cleaner-mode" class="segmented">
+            <button class="seg-btn active" data-cmode="junk" data-i18n="cmode_junk">Dọn rác</button>
+            <button class="seg-btn" data-cmode="map" data-i18n="cmode_map">Phân tích thư mục (WizTree)</button>
           </div>
           <div class="toolbar-right">
             <span id="clean-total" class="saving-text tabular" data-i18n="not_scanned">Chưa quét</span>
             <button id="btn-ssd-trim" class="btn subtle" data-i18n="btn_ssd_trim">SSD TRIM</button>
             <button id="btn-winsxs" class="btn subtle" data-i18n="btn_winsxs">Dọn WinSxS</button>
-            <button id="btn-scan-junk" class="btn" data-i18n="btn_scan">Quét rác</button>
-            <button id="btn-run-clean" class="btn primary" data-i18n="btn_clean">Dọn mục đã chọn</button>
           </div>
         </div>
-        <div id="drives-strip" class="drives-strip hidden"></div>
-        <div class="block">
-          <table class="table">
-            <thead>
-              <tr>
-                <th style="width:36px"></th>
-                <th data-i18n="col_junk">Hạng mục rác</th>
-                <th data-i18n="col_drive">Ổ đĩa</th>
-                <th class="num" data-i18n="col_files">Số file</th>
-                <th class="num" data-i18n="col_size">Dung lượng</th>
-              </tr>
-            </thead>
-            <tbody id="clean-tbody">
-              <tr><td colspan="5" class="empty-row" data-i18n="clean_placeholder">Bấm "Quét rác" để kiểm tra toàn bộ các ổ đĩa.</td></tr>
-            </tbody>
-          </table>
+
+        <div id="cleaner-junk-view" class="sub-view">
+          <div class="toolbar">
+            <div id="drive-filter" class="segmented">
+              <button class="seg-btn active" data-drive="ALL" data-i18n="all_drives">Tất cả ổ</button>
+            </div>
+            <div class="toolbar-right">
+              <button id="btn-scan-junk" class="btn" data-i18n="btn_scan">Quét rác</button>
+              <button id="btn-run-clean" class="btn primary" data-i18n="btn_clean">Dọn mục đã chọn</button>
+            </div>
+          </div>
+          <div id="drives-strip" class="drives-strip hidden"></div>
+          <div class="block">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th style="width:36px"></th>
+                  <th data-i18n="col_junk">Hạng mục rác</th>
+                  <th data-i18n="col_drive">Ổ đĩa</th>
+                  <th class="num" data-i18n="col_files">Số file</th>
+                  <th class="num" data-i18n="col_size">Dung lượng</th>
+                </tr>
+              </thead>
+              <tbody id="clean-tbody">
+                <tr><td colspan="5" class="empty-row" data-i18n="clean_placeholder">Bấm "Quét rác" để kiểm tra toàn bộ các ổ đĩa.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="cleaner-map-view" class="sub-view hidden">
+          <div class="toolbar">
+            <div class="guard-controls">
+              <select id="diskmap-drive" class="sel"><option value="C:\">C:\</option><option value="D:\">D:\</option><option value="E:\">E:\</option></select>
+              <button id="btn-diskmap-scan" class="btn primary sm" data-i18n="dm_scan">Phân tích ngay</button>
+              <button id="btn-diskmap-up" class="btn subtle sm" disabled data-i18n="dm_up">↑ Thư mục cha</button>
+            </div>
+            <span id="diskmap-path" class="muted-label tabular">C:\</span>
+          </div>
+          <div class="block">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th data-i18n="dm_col_folder">Thư mục / Tệp lớn nhất (Top 25)</th>
+                  <th class="num" data-i18n="col_files">Số file</th>
+                  <th class="num" data-i18n="col_size">Dung lượng</th>
+                  <th class="num"></th>
+                </tr>
+              </thead>
+              <tbody id="diskmap-tbody">
+                <tr><td colspan="4" class="empty-row" data-i18n="dm_empty">Bấm "Phân tích ngay" để tìm thư mục chiếm nhiều dung lượng nhất.</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
 
@@ -392,7 +450,7 @@
         <div class="block">
           <div class="block-head">
             <span data-i18n="upd_head">Cập nhật phần mềm</span>
-            <span id="update-ver-tag" class="muted-label tabular">v0.4.0</span>
+            <span id="update-ver-tag" class="muted-label tabular">v0.5.0</span>
           </div>
           <div class="backup-body">
             <div class="update-row">

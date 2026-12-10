@@ -173,3 +173,33 @@ export interface NetworkStatus {
   dns_preset: string;
   tcp_nodelay: boolean;
 }
+
+export interface DiskMapEntry {
+  name: string;
+  path: string;
+  is_dir: boolean;
+  files: number;
+  size_mb: number;
+  pct: number;
+}
+
+export interface DiskMapResult {
+  root_path: string;
+  parent_path: string | null;
+  total_gb: number;
+  entries: DiskMapEntry[];
+}
+
+export interface UwpAppItem {
+  package: string;
+  label_vi: string;
+  label_en: string;
+  note_vi: string;
+  note_en: string;
+  store_query: string;
+}
+
+export interface UwpRemoveResult {
+  removed: string[];
+  failed: string[];
+}

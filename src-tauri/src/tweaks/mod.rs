@@ -1,3 +1,4 @@
+pub mod autostart;
 pub mod catalog;
 pub mod hw_ops;
 pub mod oem_scanner;
