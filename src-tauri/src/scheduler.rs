@@ -50,6 +50,7 @@ pub struct SchedulerState {
     pub managed_pids: Mutex<HashSet<u32>>,
     pub prev_power_before_boost: Mutex<Option<String>>,
     pub topo: CpuTopology,
+    enabled_flag: AtomicBool,
     pub stop_flag: AtomicBool,
     pub config_rev: AtomicU64,
 }
@@ -58,6 +59,7 @@ impl SchedulerState {
     pub fn new() -> Arc<Self> {
         let topo = scheduler_win::detect_cpu_topology();
         let mut cfg = load_config();
+        let init_en = cfg.enabled;
         cfg.hybrid_cpu_detected = topo.has_hybrid_cores;
         cfg.e_core_count = topo.e_core_count;
         cfg.throttled_count = 0;
@@ -67,13 +69,14 @@ impl SchedulerState {
             managed_pids: Mutex::new(HashSet::new()),
             prev_power_before_boost: Mutex::new(None),
             topo,
+            enabled_flag: AtomicBool::new(init_en),
             stop_flag: AtomicBool::new(false),
             config_rev: AtomicU64::new(0),
         })
     }
 
     pub fn is_enabled(&self) -> bool {
-        self.config.lock().map(|c| c.enabled).unwrap_or(false)
+        self.enabled_flag.load(Ordering::Relaxed)
     }
 
     pub fn get_config(&self) -> SchedulerConfig {
@@ -85,6 +88,7 @@ impl SchedulerState {
         cfg.boost_apps = normalize_name_list(cfg.boost_apps);
         cfg.hybrid_cpu_detected = self.topo.has_hybrid_cores;
         cfg.e_core_count = self.topo.e_core_count;
+        self.enabled_flag.store(cfg.enabled, Ordering::SeqCst);
         if let Ok(mut cur) = self.config.lock() {
             cfg.throttled_count = if cfg.enabled { cur.throttled_count } else { 0 };
             cfg.spikes_caught = cur.spikes_caught;
@@ -206,8 +210,7 @@ pub fn spawn_scheduler_thread(state: Arc<SchedulerState>) {
                 break;
             }
 
-            let cfg = state.get_config();
-            if !cfg.enabled {
+            if !state.is_enabled() {
                 if !bg_throttled.is_empty() || !spike_restrained.is_empty() || active_boost.is_some() {
                     bg_throttled.clear();
                     spike_hits.clear();
@@ -219,6 +222,7 @@ pub fn spawn_scheduler_thread(state: Arc<SchedulerState>) {
                 std::thread::sleep(Duration::from_secs(2));
                 continue;
             }
+            let cfg = state.get_config();
 
             let cur_rev = state.config_rev.load(Ordering::SeqCst);
             if cur_rev != seen_rev {
@@ -392,7 +396,7 @@ pub fn spawn_scheduler_thread(state: Arc<SchedulerState>) {
                 cur.active_boost_app = active_boost.clone();
             }
 
-            std::thread::sleep(Duration::from_secs(1));
+            std::thread::sleep(Duration::from_secs(2));
         }
     });
 }

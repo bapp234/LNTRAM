@@ -161,6 +161,11 @@ const DICT: Record<Lang, Record<string, string>> = {
     pre_gaming: "Gaming",
     pre_battery: "Tiết kiệm Pin",
     col_quick: "Thao tác nhanh",
+    g_step1: "Chọn 1-Click bên dưới",
+    g_step2: "Tối ưu → Áp dụng Cân bằng",
+    g_step3: "Bật Chạy cùng Windows",
+    tag_rec: "★ Khuyên",
+    tag_opt: "Tùy chọn",
   },
   en: {
     tab_overview: "Overview",
@@ -316,6 +321,11 @@ const DICT: Record<Lang, Record<string, string>> = {
     pre_gaming: "Gaming",
     pre_battery: "Battery Saver",
     col_quick: "Quick Actions",
+    g_step1: "Pick a 1-Click preset",
+    g_step2: "Optimizer → Apply Balanced",
+    g_step3: "Enable Start with Windows",
+    tag_rec: "★ Best",
+    tag_opt: "Optional",
   },
 };
 

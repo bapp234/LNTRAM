@@ -108,50 +108,75 @@ async fn trim_ram(mode: String) -> Result<TrimResult, String> {
 }
 
 #[tauri::command]
-fn get_guard_config(state: State<'_, Arc<GuardState>>) -> GuardConfig {
-    state.get_config()
+async fn get_guard_config(state: State<'_, Arc<GuardState>>) -> Result<GuardConfig, String> {
+    let st = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || st.get_config())
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn set_guard_config(
+async fn set_guard_config(
     state: State<'_, Arc<GuardState>>,
     config: GuardConfig,
 ) -> Result<GuardConfig, String> {
-    state.update_config(config)
+    let st = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || st.update_config(config))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn get_scheduler_config(state: State<'_, Arc<SchedulerState>>) -> SchedulerConfig {
-    state.get_config()
+async fn get_scheduler_config(state: State<'_, Arc<SchedulerState>>) -> Result<SchedulerConfig, String> {
+    let st = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || st.get_config())
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn set_scheduler_config(
+async fn set_scheduler_config(
     state: State<'_, Arc<SchedulerState>>,
     config: SchedulerConfig,
 ) -> Result<SchedulerConfig, String> {
-    state.update_config(config)
+    let st = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || st.update_config(config))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn reset_scheduler_defaults(state: State<'_, Arc<SchedulerState>>) -> Result<SchedulerConfig, String> {
-    let mut cfg = state.get_config();
-    cfg.whitelist = SchedulerConfig::default_whitelist();
-    cfg.boost_apps = SchedulerConfig::default_boost_apps();
-    state.update_config(cfg)
+async fn reset_scheduler_defaults(
+    state: State<'_, Arc<SchedulerState>>,
+) -> Result<SchedulerConfig, String> {
+    let st = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut cfg = st.get_config();
+        cfg.whitelist = SchedulerConfig::default_whitelist();
+        cfg.boost_apps = SchedulerConfig::default_boost_apps();
+        st.update_config(cfg)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn get_freeze_config(state: State<'_, Arc<FreezerState>>) -> FreezeConfig {
-    state.get_config()
+async fn get_freeze_config(state: State<'_, Arc<FreezerState>>) -> Result<FreezeConfig, String> {
+    let st = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || st.get_config())
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn set_freeze_config(
+async fn set_freeze_config(
     state: State<'_, Arc<FreezerState>>,
     config: FreezeConfig,
 ) -> Result<FreezeConfig, String> {
-    state.update_config(config)
+    let st = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || st.update_config(config))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -163,14 +188,22 @@ async fn freeze_app(state: State<'_, Arc<FreezerState>>, name: String) -> Result
 }
 
 #[tauri::command]
-fn resume_app(state: State<'_, Arc<FreezerState>>, name: String) -> FreezeConfig {
-    state.resume_app_by_name(&name)
+async fn resume_app(state: State<'_, Arc<FreezerState>>, name: String) -> Result<FreezeConfig, String> {
+    let st = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || st.resume_app_by_name(&name))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn resume_all_apps(state: State<'_, Arc<FreezerState>>) -> FreezeConfig {
-    state.resume_all_now();
-    state.get_config()
+async fn resume_all_apps(state: State<'_, Arc<FreezerState>>) -> Result<FreezeConfig, String> {
+    let st = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        st.resume_all_now();
+        st.get_config()
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

@@ -32,7 +32,8 @@ function syncTimePresets(unit: "s" | "m"): void {
 
 function syncTriggerState(trigger: "threshold" | "timer"): void {
   const isTimer = trigger === "timer";
-  $("guard-threshold-wrap").classList.toggle("disabled", isTimer);
+  $("guard-threshold-wrap").classList.toggle("hidden", isTimer);
+  $("guard-time-wrap").classList.toggle("hidden", !isTimer);
   $<HTMLInputElement>("guard-threshold").disabled = isTimer;
 }
 
@@ -78,12 +79,12 @@ function renderGuard(cfg: GuardConfig): void {
       : `Đang bật (đã tự xả ${cfg.auto_runs} lần, gần nhất -${cfg.last_auto_freed_mb.toFixed(0)} MB)`;
   } else if (trigger === "timer") {
     stat.textContent = isEn()
-      ? `Active (every ${formatInterval(secs)}, ignores RAM %)`
-      : `Đang bật (định kỳ mỗi ${formatInterval(secs)}, không xét % RAM)`;
+      ? `Active (every ${formatInterval(secs)})`
+      : `Đang bật (mỗi ${formatInterval(secs)})`;
   } else {
     stat.textContent = isEn()
-      ? `Active (≥ ${cfg.threshold_pct}%, every ${formatInterval(secs)})`
-      : `Đang bật (≥ ${cfg.threshold_pct}%, lặp ${formatInterval(secs)})`;
+      ? `Active (instant at ≥ ${cfg.threshold_pct}%)`
+      : `Đang bật (chạm ≥ ${cfg.threshold_pct}% xả ngay)`;
   }
 }
 
@@ -139,8 +140,8 @@ export function bindGuardControls(
             ? `Auto-Guard Timer enabled (every ${formatInterval(effSecs)}, ignores RAM %).`
             : `Đã bật Auto-Guard theo thời gian (xả mỗi ${formatInterval(effSecs)}, bỏ qua mức RAM).`
           : isEn()
-            ? `Auto-Guard enabled (≥ ${saved.threshold_pct}%, every ${formatInterval(effSecs)}, fast panic trim ≥88%).`
-            : `Đã bật Auto-Guard theo RAM (≥ ${saved.threshold_pct}%, lặp ${formatInterval(effSecs)}, tự xả khẩn cấp ≥88%).`;
+            ? `Auto-Guard active: trims immediately when RAM reaches ${saved.threshold_pct}%.`
+            : `Đã bật Auto-Guard: chạm ${saved.threshold_pct}% RAM là tự xả ngay lập tức.`;
       onNotify(msg, "ok");
     } catch (err) {
       onNotify(String(err), "err");

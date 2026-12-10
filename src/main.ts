@@ -187,13 +187,19 @@ async function loadBackup(): Promise<void> {
 }
 
 async function loadActiveTab(): Promise<void> {
+  if (activeTab === "scheduler") {
+    try {
+      await Promise.all([loadSchedulerConfig(), loadFreezeConfig()]);
+    } catch (err) {
+      showNotice(String(err), "err");
+    }
+    return;
+  }
   setProgress(true, t("loading"));
   try {
     if (activeTab === "overview") await loadOverview();
     else if (activeTab === "optimizer") {
       await Promise.all([loadTweaks(), loadNetworkStatus()]);
-    } else if (activeTab === "scheduler") {
-      await Promise.all([loadSchedulerConfig(), loadFreezeConfig()]);
     } else if (activeTab === "services") await loadServices();
     else if (activeTab === "cleaner" && cleanCache) {
       renderCleanSummary(cleanCache, activeDriveFilter);
@@ -399,4 +405,7 @@ $("btn-scan-junk").addEventListener("click", () => void scanJunk());
 $("btn-run-clean").addEventListener("click", () => void runClean());
 $("btn-widgets").addEventListener("click", () => void invoke("open_taskbar_settings"));
 $("btn-admin").addEventListener("click", () => void invoke("relaunch_as_admin"));
+$("btn-jump-opt").addEventListener("click", () => {
+  document.querySelector<HTMLButtonElement>('.tab[data-tab="optimizer"]')?.click();
+});
 void loadOverview();

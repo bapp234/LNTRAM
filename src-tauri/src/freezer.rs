@@ -61,27 +61,32 @@ struct FrozenGroup {
 pub struct FreezerState {
     pub config: Mutex<FreezeConfig>,
     frozen: Mutex<HashMap<String, FrozenGroup>>,
+    enabled_flag: AtomicBool,
+    has_frozen_flag: AtomicBool,
     pub stop_flag: AtomicBool,
 }
 
 impl FreezerState {
     pub fn new() -> Arc<Self> {
         let mut cfg = load_config();
+        let init_en = cfg.enabled;
         cfg.frozen_apps.clear();
         cfg.total_saved_mb = 0.0;
         Arc::new(Self {
             config: Mutex::new(cfg),
             frozen: Mutex::new(HashMap::new()),
+            enabled_flag: AtomicBool::new(init_en),
+            has_frozen_flag: AtomicBool::new(false),
             stop_flag: AtomicBool::new(false),
         })
     }
 
     pub fn is_enabled(&self) -> bool {
-        self.config.lock().map(|c| c.enabled).unwrap_or(false)
+        self.enabled_flag.load(Ordering::Relaxed)
     }
 
     pub fn has_frozen(&self) -> bool {
-        self.frozen.lock().map(|m| !m.is_empty()).unwrap_or(false)
+        self.has_frozen_flag.load(Ordering::Relaxed)
     }
 
     pub fn get_config(&self) -> FreezeConfig {
@@ -92,6 +97,7 @@ impl FreezerState {
     pub fn update_config(&self, mut cfg: FreezeConfig) -> Result<FreezeConfig, String> {
         cfg.idle_mins = cfg.idle_mins.clamp(1, 60);
         cfg.exempt = normalize_list(cfg.exempt);
+        self.enabled_flag.store(cfg.enabled, Ordering::SeqCst);
         if let Ok(mut cur) = self.config.lock() {
             cfg.frozen_apps = cur.frozen_apps.clone();
             cfg.total_saved_mb = cur.total_saved_mb;
@@ -205,6 +211,7 @@ impl FreezerState {
 
     fn sync_stats(&self) {
         let (list, total) = if let Ok(map) = self.frozen.lock() {
+            self.has_frozen_flag.store(!map.is_empty(), Ordering::Relaxed);
             let mut items: Vec<FrozenAppInfo> = map
                 .iter()
                 .map(|(name, g)| FrozenAppInfo {
@@ -280,20 +287,24 @@ pub fn spawn_freezer_thread(state: Arc<FreezerState>) {
                 break;
             }
 
-            // Ultra-fast foreground check: if user clicks any frozen window, unfreeze instantly!
-            let fg_pid = scheduler_win::foreground_pid();
-            if fg_pid > 4 && state.has_frozen() {
-                state.resume_if_pid_frozen(fg_pid);
+            // Lock-free 150ms foreground check: zero mutexes or allocations when idle!
+            let has_frz = state.has_frozen();
+            if has_frz {
+                let fg_pid = scheduler_win::foreground_pid();
+                if fg_pid > 4 {
+                    state.resume_if_pid_frozen(fg_pid);
+                }
             }
 
-            let cfg = state.get_config();
-            if !cfg.enabled && !state.has_frozen() {
+            if !state.is_enabled() && !has_frz {
                 std::thread::sleep(Duration::from_secs(1));
                 continue;
             }
 
             if last_scan.elapsed() >= Duration::from_secs(5) {
                 last_scan = Instant::now();
+                let fg_pid = scheduler_win::foreground_pid();
+                let cfg = state.get_config();
                 sys.refresh_processes_specifics(
                     ProcessesToUpdate::All,
                     true,

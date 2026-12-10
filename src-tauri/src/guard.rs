@@ -281,23 +281,17 @@ pub fn spawn_guard_thread(app: AppHandle, state: Arc<GuardState>) {
                     }
                 }
             } else {
+                // RAM % mode: trim IMMEDIATELY upon hitting threshold (no user cooldown delay).
+                // Internal 10s anti-thrash guard only if RAM stayed continuously >= threshold;
+                // resets to 3s the moment RAM drops below threshold.
                 if pct < cfg.threshold_pct {
+                    if prev_pct >= cfg.threshold_pct {
+                        last_run = None;
+                    }
                     continue;
                 }
-                let panic_pct = cfg.threshold_pct.saturating_add(10).clamp(88, 93);
-                let is_panic = pct >= panic_pct;
-                let is_spike = pct >= prev_pct.saturating_add(8);
-
                 if let Some(prev) = last_run {
-                    let elapsed = prev.elapsed();
-                    let allowed = if is_panic {
-                        elapsed >= Duration::from_secs(15)
-                    } else if is_spike {
-                        elapsed >= Duration::from_secs(20)
-                    } else {
-                        elapsed >= cooldown
-                    };
-                    if !allowed {
+                    if prev.elapsed() < Duration::from_secs(10) {
                         continue;
                     }
                 }

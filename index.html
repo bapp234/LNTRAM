@@ -22,7 +22,7 @@
         </nav>
       </div>
       <div class="header-right">
-        <span id="app-ver" class="status-tag tabular">v0.6.0</span>
+        <span id="app-ver" class="status-tag tabular">v0.6.1</span>
         <span id="admin-state" class="status-tag" data-i18n="checking">Đang kiểm tra</span>
         <button id="btn-admin" class="btn subtle hidden" data-i18n="btn_admin">Chạy quyền Admin</button>
         <button id="btn-lang" class="btn subtle sm" title="Switch language">EN</button>
@@ -41,6 +41,14 @@
 
     <main class="main">
       <section id="tab-overview" class="view active">
+        <div class="guide-strip">
+          <span class="guide-step"><b class="step-dot">1</b><span data-i18n="g_step1">Chọn 1-Click</span></span>
+          <span class="guide-arr">→</span>
+          <button type="button" id="btn-jump-opt" class="guide-step clickable"><b class="step-dot">2</b><span data-i18n="g_step2">Tối ưu: Áp dụng Cân bằng</span></button>
+          <span class="guide-arr">→</span>
+          <span class="guide-step"><b class="step-dot">3</b><span data-i18n="g_step3">Bật Chạy cùng Windows</span></span>
+        </div>
+
         <div class="ram-panel">
           <div class="ram-row">
             <div>
@@ -96,7 +104,7 @@
                   <option value="95"></option>
                 </datalist>
               </label>
-              <label class="guard-field">
+              <label id="guard-time-wrap" class="guard-field hidden">
                 <span data-i18n="guard_interval">Lặp</span>
                 <span class="inp-pair">
                   <input id="guard-time-val" class="inp-num tabular" type="number" min="1" max="60" step="1" value="1" inputmode="numeric" list="time-presets" />
@@ -137,7 +145,7 @@
         <div id="scenario-bar" class="preset-strip">
           <span class="muted-label" data-i18n="preset_label">Chế độ 1-Click</span>
           <div class="preset-btns">
-            <button class="btn sm preset-btn" data-preset="office" data-i18n="pre_office">Văn phòng / Mát máy</button>
+            <button class="btn sm preset-btn" data-preset="office"><span data-i18n="pre_office">Văn phòng / Mát máy</span> <span class="rec-tag" data-i18n="tag_rec">★ Khuyên</span></button>
             <button class="btn sm preset-btn" data-preset="multitask" data-i18n="pre_multi">Đa nhiệm</button>
             <button class="btn sm preset-btn" data-preset="gaming" data-i18n="pre_gaming">Gaming</button>
             <button class="btn sm preset-btn" data-preset="battery" data-i18n="pre_battery">Tiết kiệm Pin</button>
@@ -174,7 +182,7 @@
         <div class="toolbar">
           <div class="segmented">
             <button class="seg-btn" data-profile="safe" data-i18n="prof_safe">An toàn</button>
-            <button class="seg-btn" data-profile="multitask_8gb" data-i18n="prof_multi">Cân bằng</button>
+            <button class="seg-btn" data-profile="multitask_8gb"><span data-i18n="prof_multi">Cân bằng</span> <span class="rec-tag">★</span></button>
             <button class="seg-btn" data-profile="full_3gb" data-i18n="prof_full">Hiệu năng tối đa</button>
           </div>
           <div class="toolbar-right">
@@ -244,7 +252,7 @@
             <div class="tweak-left">
               <input id="sched-eco-qos" type="checkbox" checked />
               <div>
-                <div class="tweak-title" data-i18n="sched_eco_t">Auto-EcoQoS + I/O Very Low cho app nền</div>
+                <div class="tweak-title"><span data-i18n="sched_eco_t">Auto-EcoQoS + I/O Very Low cho app nền</span> <span class="rec-tag" data-i18n="tag_rec">★ Khuyên</span></div>
                 <div class="tweak-sub" data-i18n="sched_eco_d">Hạ ưu tiên CPU &amp; SSD của app nền để cửa sổ đang dùng luôn mượt; tự bảo vệ dwm.exe và âm thanh audiodg.exe.</div>
               </div>
             </div>
@@ -253,7 +261,7 @@
             <div class="tweak-left">
               <input id="sched-spike" type="checkbox" checked />
               <div>
-                <div class="tweak-title" data-i18n="sched_spike_t">CPU Spike Guard (ProBalance mini)</div>
+                <div class="tweak-title"><span data-i18n="sched_spike_t">CPU Spike Guard (ProBalance mini)</span> <span class="rec-tag" data-i18n="tag_rec">★ Khuyên</span></div>
                 <div class="tweak-sub" data-i18n="sched_spike_d">Tự hạ ưu tiên 10 giây nếu có tiến trình nền vọt trên 25% CPU liên tục 2 giây — chống đơ chuột và rè tiếng.</div>
               </div>
             </div>
@@ -302,7 +310,7 @@
           <div class="block-head">
             <label class="guard-toggle">
               <input id="freeze-enabled" type="checkbox" />
-              <span data-i18n="freeze_head">Smart Freeze (Đóng băng app nền khóa cứng RAM, bấm lại rã đông &lt; 1ms)</span>
+              <span data-i18n="freeze_head">Smart Freeze (Đóng băng khóa RAM, bấm lại rã đông &lt; 1ms)</span> <span class="opt-tag" data-i18n="tag_opt">Tùy chọn</span>
             </label>
             <div class="toolbar-right">
               <span id="freeze-stat" class="muted-label tabular">--</span>
@@ -462,7 +470,7 @@
         <div class="block">
           <div class="block-head">
             <span data-i18n="upd_head">Cập nhật phần mềm</span>
-            <span id="update-ver-tag" class="muted-label tabular">v0.6.0</span>
+            <span id="update-ver-tag" class="muted-label tabular">v0.6.1</span>
           </div>
           <div class="backup-body">
             <div class="update-row">
