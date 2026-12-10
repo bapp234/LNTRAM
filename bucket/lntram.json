@@ -1,0 +1,30 @@
+{
+    "version": "0.6.0",
+    "description": "All-in-one Rust Windows 10/11 optimizer: Zero-Freeze RAM Auto-Guard, EcoQoS/E-Core CPU Scheduler, Smart Freeze, iGPU/VRAM tuning, Mini WizTree, UWP Remover & 1-Click DNS.",
+    "homepage": "https://github.com/bapp234/LNTRAM",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/bapp234/LNTRAM/releases/download/v0.6.0/LNTRAM.exe",
+            "hash": "PENDING_RELEASE_SHA256"
+        }
+    },
+    "bin": "LNTRAM.exe",
+    "shortcuts": [
+        [
+            "LNTRAM.exe",
+            "LNTRAM"
+        ]
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/bapp234/LNTRAM/releases/download/v$version/LNTRAM.exe",
+                "hash": {
+                    "url": "https://github.com/bapp234/LNTRAM/releases/download/v$version/SHA256SUMS.txt"
+                }
+            }
+        }
+    }
+}

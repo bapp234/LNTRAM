@@ -13,8 +13,8 @@
     <text x="18" y="60" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• Zero-freeze foreground protection</text>
     <text x="18" y="83" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• By RAM % (0–100) or Timer (30s–60m)</text>
     <text x="18" y="106" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• Fast panic bypass at ≥ 88% RAM</text>
-    <text x="18" y="129" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• Manual RAMMap-class Deep Purge</text>
-    <text x="18" y="155" font-family="'Consolas', monospace" font-size="11.5" fill="#64748B">Live color-coded % Tray (~6 MB)</text>
+    <text x="18" y="129" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• 1-Click Presets &amp; Per-App Trim/Eco</text>
+    <text x="18" y="155" font-family="'Consolas', monospace" font-size="11.5" fill="#64748B">Auto-Start Tray (~6 MB, no UAC)</text>
   </g>
 
   <!-- Card 2: Smart CPU Scheduler -->
@@ -48,8 +48,8 @@
     <text x="18" y="34" font-family="'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#FBBF24">4. iGPU, Disk &amp; DNS</text>
     <text x="18" y="60" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• DWM Lean, MPO, HAGS &amp; Dual-GPU</text>
     <text x="18" y="83" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• CPU Boost + EPP (iGPU / Cool Mode)</text>
-    <text x="18" y="106" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• Shader Cache + SSD TRIM + WinSxS</text>
-    <text x="18" y="129" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• 1-Click DNS (1.1.1.1) + TCPNoDelay</text>
+    <text x="18" y="106" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• Mini WizTree + Shader/SSD/WinSxS</text>
+    <text x="18" y="129" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• Safe UWP Remover + 1-Click DNS</text>
     <text x="18" y="155" font-family="'Consolas', monospace" font-size="11.5" fill="#64748B">1-click per-tweak &amp; full Restore</text>
   </g>
 </svg>

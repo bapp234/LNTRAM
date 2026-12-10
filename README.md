@@ -65,29 +65,48 @@
 <a id="comparison"></a>
 ## Why LNTRAM? (Head-to-Head Comparison)
 
-| Feature | **LNTRAM `v0.4` (Rust)** | Process Lasso | Mem Reduct | RAMMap | Debloat Scripts |
+| Feature | **LNTRAM `v0.6` (Rust)** | Process Lasso | Mem Reduct | RAMMap | Debloat Scripts |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **100% Free & Open-Source (MIT + CI-Built)** | ✅ | ❌ Paid Pro | ✅ | ❌ Closed | ✅ |
-| **Portable Single EXE (~8 MB, No Installer)** | ✅ | ❌ Installer | ✅ | ✅ | ❌ Scripts |
+| **Portable Single EXE (~8 MB) + Scoop Bucket** | ✅ | ❌ Installer | ✅ | ✅ | ❌ Scripts |
+| **1-Click Presets (Office / Multitask / Gaming / Battery)** | ✅ | ⚠️ Power Only | ❌ | ❌ | ❌ |
+| **Per-App Quick Trim / EcoQoS / Freeze** | ✅ 1-Click | ⚠️ Context Menu | ❌ | ❌ | ❌ |
 | **Zero-Freeze RAM Auto-Guard (RAM % or Timer)** | ✅ Foreground-Safe | ❌ | ⚠️ Basic | ❌ Manual | ❌ |
 | **Auto-EcoQoS + I/O Very Low + ProBalance** | ✅ Native Win32 | ✅ | ❌ | ❌ | ❌ |
 | **Hybrid CPU (Gen 12+) E-Core Background Pinning** | ✅ Auto-Detect | ✅ Paid | ❌ | ❌ | ❌ |
 | **Smart Freeze (`NtSuspend`) + `<1ms` Auto-Resume** | ✅ RAM Lock | ❌ | ❌ | ❌ | ❌ |
 | **Hardware-Aware iGPU / VRAM / MPO / Power EPP** | ✅ 4–64 GB | ⚠️ Power Only | ❌ | ❌ | ⚠️ Generic |
-| **Multi-Drive Junk + Shader Cache + SSD TRIM + WinSxS** | ✅ Parallel Rust | ❌ | ❌ | ❌ | ❌ |
+| **Multi-Drive Junk + Mini WizTree + Shader/SSD/WinSxS** | ✅ Parallel Rust | ❌ | ❌ | ❌ | ❌ |
+| **Safe UWP Bloatware Remover (Store Reinstallable)** | ✅ Allowlisted | ❌ | ❌ | ❌ | ⚠️ Risky |
 | **1-Click DNS (`1.1.1.1`) + `TCPNoDelay` + Flush DNS** | ✅ | ❌ | ❌ | ❌ | ❌ |
-| **0 MB Idle When Off / ~6 MB Live `% RAM` Tray** | ✅ Hybrid | ❌ Resident | ❌ Resident | ✅ | ✅ |
+| **Elevated Auto-Start to ~6 MB Tray (No UAC Prompt)** | ✅ Task Scheduler | ✅ | ✅ | ❌ | ❌ |
 | **Per-Tweak & Full 1-Click Snapshot Restore** | ✅ Automatic | — | — | — | ❌ Rare |
 | **In-Place GitHub Auto-Update (Keeps Shortcuts)** | ✅ Built-in | ✅ | ❌ | ❌ | ❌ |
 
 ---
 
 <a id="download"></a>
-## Download & Quick Start
+## Download, Scoop & Verification
 
-1. Download **`LNTRAM.exe`** (and optional **`SHA256SUMS.txt`**) from **[GitHub Releases](https://github.com/bapp234/LNTRAM/releases/latest)** — every binary is compiled transparently by **GitHub Actions** directly from this repository.
-2. Double-click **`LNTRAM.exe`** and accept the UAC Administrator prompt (required for Win32 memory privileges, EcoQoS/I/O priority, service management, DNS/powercfg, and disk cleanup).
-3. No installer, no background service forced on boot, no telemetry. Switch UI language anytime with the **`EN / VI`** button in the header.
+### Option 1 — Portable Single EXE (Recommended)
+1. Download **`LNTRAM.exe`** and **`SHA256SUMS.txt`** from **[GitHub Releases](https://github.com/bapp234/LNTRAM/releases/latest)** — every binary is compiled transparently by **GitHub Actions** directly from this public repository.
+2. Double-click **`LNTRAM.exe`** and accept UAC Administrator (required for Win32 memory privileges, EcoQoS/I/O priority, Task Scheduler auto-start, services, DNS, and disk cleanup).
+
+### Option 2 — Install via Scoop
+```powershell
+scoop bucket add lntram https://github.com/bapp234/LNTRAM
+scoop install lntram
+```
+
+### Option 3 — WinGet Manifest (Ready for `microsoft/winget-pkgs`)
+Official WinGet portable manifests (v1.6 schema) are maintained under [`packaging/winget/`](./packaging/winget/README.md).
+
+### Binary Verification (SHA256 + VirusTotal)
+```powershell
+# Verify downloaded LNTRAM.exe matches GitHub Actions SHA256SUMS.txt
+Get-FileHash .\LNTRAM.exe -Algorithm SHA256
+```
+Paste the SHA256 from `SHA256SUMS.txt` directly into **[VirusTotal](https://www.virustotal.com/gui/home/search)** to inspect the scan report before running.
 
 > [!TIP]
 > If **LNTRAM** makes your Windows laptop noticeably smoother, drop a ⭐ **Star** on this repo so other Windows 10/11 users can discover a truly open-source, no-snake-oil optimizer!
@@ -97,13 +116,12 @@
 <a id="english-guide"></a>
 ## English Guide — All 6 Tabs
 
-### 1. Overview (`Tổng quan`) — Hardware Probe, Zero-Freeze Auto-Guard & CPU Power
-- **Hardware-Aware Strip:** Automatically detects your OS, GPU (`CPU-Only`, `Intel iGPU`, `AMD iGPU`, `dGPU`, or `Dual-GPU Hybrid`), Hybrid P+E CPU, Disk C:, HVCI/SysMain, and generates actionable hardware alerts (auto-hiding alerts once resolved).
-- **1-Click CPU / Thermal Mode (`powercfg`):** Instant switch between **Default**, **iGPU Balance** (*Efficient Aggressive Boost + Speed Shift EPP* so CPU bursts don't starve iGPU TDP), **Performance**, and **Cool Mode** (*Turbo Boost Off* for hot laptops).
-- **Zero-Freeze RAM Controls:**
-  - **Light Trim** & **Smooth Auto-Deep:** Protects the **entire active foreground app family** (all Chrome/Edge/VSCode/game renderer & GPU child PIDs) plus Windows Shell & IME (`explorer`, `dwm`, `audiodg`, `ctfmon`, `evkey`, `unikey`) so typing and scrolling never stutter.
-  - **Manual Deep Purge (RAMMap):** Full kernel purge (`NtSetSystemInformation` + `SetSystemFileCacheSize`) when you explicitly click the button.
-  - **Dual-Mode Auto-Guard:** Trigger **By RAM %** (`0–100%` custom integer with live marker on the RAM bar + automatic **Panic Bypass ≥ 88%**) OR **By Timer** (`30s–60m` regardless of RAM %).
+### 1. Overview (`Tổng quan`) — Hardware Probe, 1-Click Presets, Per-App Actions & Auto-Start
+- **1-Click Scenario Presets:** Instantly coordinate Power EPP/Boost + Auto-Guard + CPU Scheduler + Smart Freeze for **Office / Cool**, **Multitask**, **Gaming**, or **Battery Saver**.
+- **Per-App Quick Actions:** Right inside *Top Memory Processes*, click **`Trim`**, **`EcoQoS`**, or **`Freeze`** on any background app in one click (critical OS processes are safely locked).
+- **Elevated Auto-Start to Tray (No UAC Prompt):** Registers an official Windows Task Scheduler logon task (`/RL HIGHEST --minimized`) so `LNTRAM` boots straight into the ~6 MB pure-Rust tray icon.
+- **Hardware-Aware Strip & 1-Click CPU/Thermal Mode (`powercfg`):** Auto-detects OS, GPU (`CPU-Only`, `Intel/AMD iGPU`, `dGPU`, `Dual-GPU Hybrid`), Hybrid P+E CPU, Disk C:, and lets you switch **Default / iGPU Balance / Performance / Cool Mode**.
+- **Zero-Freeze RAM Auto-Guard:** Protects the active foreground app family + Shell/IME, triggers **By RAM %** (`0–100%` + live bar marker + **Panic Bypass ≥ 88%**) or **By Timer** (`30s–60m`), plus manual **RAMMap Deep Purge**.
 
 ### 2. Optimizer (`Tối ưu`) — Universal 4–64 GB Tweaks & 1-Click Network/DNS
 - **1-Click Network & Fast DNS Bar:** Auto-detects active `Wi-Fi` / `Ethernet`, switches DNS (**ISP DHCP / Cloudflare `1.1.1.1` / Google `8.8.8.8` / Quad9 `9.9.9.9`**) with instant `ipconfig /flushdns`, plus **TCPNoDelay** toggle (`Nagle off`).
@@ -123,11 +141,13 @@
   - **Instant `< 1ms` Click-to-Resume:** Lightweight foreground watcher resumes frozen apps automatically the moment you click their window or Taskbar icon.
   - **3-Layer Safety Net:** Always exempts critical Windows processes + customizable whitelist, and auto-resumes 100% of frozen apps on toggle off, tray exit, update, or Rust panic hook.
 
-### 4. Startup Apps & Services (`App khởi động`)
+### 4. Startup Apps, Services & Safe UWP Bloatware Remover (`App khởi động`)
 - Scans all 5 Windows startup locations with 1-click disable + individual `Auto ↔ Manual` toggles for non-essential OEM/background services.
+- **Safe UWP Bloatware Remover:** Scans a strictly allowlisted set of 18 preinstalled Windows apps (*Copilot, Bing News/Weather/Search, Clipchamp, Solitaire, Teams Personal, Xbox Overlay, Power Automate, Cortana, Phone Link, Dev Home*...) — never touches Store, Settings, Calculator, Photos, Paint, Terminal, or Defender. Reinstallable anytime from Microsoft Store.
 
-### 5. Multi-Drive Disk Cleaner (`Dọn ổ đĩa`)
-- Parallel Rust scanner across all local drives (`C:`, `D:`, `E:`...): Windows/User Temp, Windows Update, Delivery Optimization, WER, Crash Dumps, Thumbnails, **DirectX / Intel / NVIDIA / AMD Shader Caches**, Chrome/Edge/Brave caches, and per-drive `$Recycle.Bin`.
+### 5. Multi-Drive Disk Cleaner & Mini WizTree (`Dọn ổ đĩa`)
+- **Junk Cleaner:** Parallel Rust scanner across all local drives (`C:`, `D:`, `E:`...): Temp, Windows Update, Delivery Optimization, WER, Crash Dumps, Thumbnails, **DirectX / Intel / NVIDIA / AMD Shader Caches**, Chrome/Edge/Brave caches, and per-drive `$Recycle.Bin`.
+- **Mini WizTree Folder Space Analyzer:** Multi-threaded Rust analyzer (skips reparse points/symlinks) listing Top 25 heaviest folders/files with drill-down navigation and 1-click **Open in Explorer**.
 - Built-in **1-Click `SSD TRIM`** (`defrag C: /L`) and **`Clean WinSxS`** (`DISM /StartComponentCleanup`).
 
 <a id="safety--restore"></a>
@@ -143,16 +163,14 @@
 ## Hướng dẫn nhanh (Tiếng Việt)
 
 <details open>
-<summary><strong>Xem tóm tắt 6 tab trên LNTRAM v0.4.0</strong></summary>
+<summary><strong>Xem tóm tắt 6 tab trên LNTRAM v0.6.0</strong></summary>
 
-1. **Tab `Tổng quan`:** Xem RAM, GPU thực tế, đổi nhanh **Chế độ CPU / Nhiệt** (`Mặc định` / `Cân bằng iGPU` / `Hiệu năng` / `Mát máy tắt Boost`), bấm xả RAM tay hoặc bật **Auto-Guard** (chọn **Theo mức RAM `0–100%`** kèm vạch động trên thanh RAM + tự xả khẩn cấp `≥ 88%`, hoặc **Theo thời gian `30 giây – 60 phút`**).
-2. **Tab `Tối ưu`:** Đổi **DNS 1-click** (`1.1.1.1` / `8.8.8.8` / `9.9.9.9` / `ISP`) + bật **`TCPNoDelay`** + `Flush DNS`. Chọn 1 trong 3 gói chuẩn mọi máy **4–64 GB** (`An toàn` / `Cân bằng` / `Hiệu năng tối đa`) hoặc chọn theo 4 nhóm đóng/mở gọn (*RAM & Dịch vụ*, *iGPU & VRAM*, *CPU & SSD*, *Nâng cao*); mọi mục đã áp dụng đều có nút **Hoàn tác** riêng.
-3. **Tab `CPU & Freeze`:**
-   - **Smart CPU Scheduler:** Bật **Auto-EcoQoS + I/O Very Low**, **Chống giật CPU ProBalance**, **Ghim app nền sang E-Core** (tự nhận CPU Hybrid Gen 12+), và **Auto Game / Heavy App Mode** (kèm Whitelist miễn trừ nhạc/call/OBS).
-   - **Smart Freeze:** Tự động hoặc bấm tay đóng băng app nền để khóa cứng RAM (`0% CPU, 0% Disk`), bấm lại vào cửa sổ tự rã đông `< 1ms`, thoát app tự rã đông 100%.
-4. **Tab `App khởi động`:** Tắt app tự chạy khi khởi động Windows và chuyển `Auto ↔ Manual` từng dịch vụ OEM lẻ.
-5. **Tab `Dọn ổ đĩa`:** Quét đa luồng tất cả ổ (`C:`, `D:`, `E:`...), dọn rác + **Intel/NVIDIA/AMD/DirectX Shader Cache**, bấm 1-click **SSD TRIM** và **Dọn WinSxS (DISM)**.
-6. **Tab `Khôi phục`:** Bấm **Khôi phục nguyên bản** để hoàn tác toàn bộ về gốc Windows, hoặc bấm **Update** để tự cập nhật bản mới từ GitHub Releases mà không mất shortcut.
+1. **Tab `Tổng quan`:** Chọn **Chế độ 1-Click** (*Văn phòng / Mát máy*, *Đa nhiệm*, *Gaming*, *Tiết kiệm Pin*), bấm trực tiếp **`Xả` / `EcoQoS` / `Freeze`** ngay trên từng app đang ăn nhiều RAM, bật **Chạy cùng Windows (ẩn khay ~6 MB không UAC)**, đổi nhanh **Chế độ CPU / Nhiệt**, và cấu hình **Auto-Guard** (`Theo mức RAM 0–100%` hoặc `Theo thời gian 30s–60p`).
+2. **Tab `Tối ưu`:** Đổi **DNS 1-click** (`1.1.1.1` / `8.8.8.8` / `9.9.9.9` / `ISP`) + bật **`TCPNoDelay`** + `Flush DNS`. Chọn gói **An toàn / Cân bằng / Hiệu năng tối đa** (tự nhận diện 4–64 GB & iGPU/GPU rời) với 4 nhóm gọn và nút **Hoàn tác** riêng từng mục.
+3. **Tab `CPU & Freeze`:** **Smart CPU Scheduler** (*Auto-EcoQoS + I/O Very Low*, *ProBalance*, *Ghim E-Core CPU Gen 12+*, *Auto Game/Heavy Mode*) + **Smart Freeze** (đóng băng khóa cứng RAM, bấm vào cửa sổ tự rã đông `< 1ms`, thoát app tự rã đông 100%).
+4. **Tab `App khởi động`:** Tắt app tự chạy khi khởi động Windows, chuyển `Auto ↔ Manual` từng dịch vụ OEM lẻ, và **Quét & gỡ sạch App rác Windows cài sẵn (UWP Bloatware)** an toàn.
+5. **Tab `Dọn ổ đĩa`:** Quét rác đa ổ (`C:`, `D:`, `E:`...) + **Shader Cache** + **SSD TRIM** + **Dọn WinSxS**, kèm chế độ **Phân tích thư mục (Mini WizTree)** quét siêu tốc Top 25 thư mục nặng nhất.
+6. **Tab `Khôi phục`:** Bấm **Khôi phục nguyên bản** để hoàn tác 100%, hoặc **Update** từ GitHub Releases giữ nguyên shortcut.
 
 </details>
 

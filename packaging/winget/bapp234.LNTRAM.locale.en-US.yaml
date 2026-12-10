@@ -1,0 +1,22 @@
+PackageIdentifier: bapp234.LNTRAM
+PackageVersion: 0.6.0
+PackageLocale: en-US
+Publisher: bapp234
+PublisherUrl: https://github.com/bapp234
+PublisherSupportUrl: https://github.com/bapp234/LNTRAM/issues
+PackageName: LNTRAM
+PackageUrl: https://github.com/bapp234/LNTRAM
+License: MIT
+LicenseUrl: https://github.com/bapp234/LNTRAM/blob/main/LICENSE
+ShortDescription: Lightweight Rust Windows 10/11 optimizer with RAM Auto-Guard, EcoQoS/E-Core Scheduler, Smart Freeze, iGPU/VRAM tuning, Mini WizTree, and 1-Click DNS.
+Tags:
+  - windows-optimizer
+  - ram-optimizer
+  - memory-cleaner
+  - ecoqos
+  - disk-cleaner
+  - debloater
+  - rust
+  - tauri
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0
