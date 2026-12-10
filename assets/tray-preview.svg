@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 156" width="1100" height="156" role="img" aria-label="LNTRAM Live System Tray RAM Percentage Icons">
+  <rect width="1100" height="156" rx="16" fill="#0F1117" stroke="#262E3E" stroke-width="1.5"/>
+  <text x="36" y="40" font-family="'Segoe UI', sans-serif" font-size="16" font-weight="700" fill="#F1F5F9">Live System Tray % RAM Monitor (Updates Every 3s · ~6 MB Pure Rust Core)</text>
+
+  <!-- State 1: Normal Green -->
+  <g transform="translate(36, 62)">
+    <rect width="320" height="72" rx="12" fill="#161B24" stroke="#22C55E" stroke-opacity="0.45"/>
+    <rect x="14" y="14" width="44" height="44" rx="9" fill="#0B1310" stroke="#22C55E" stroke-width="2"/>
+    <text x="36" y="44" text-anchor="middle" font-family="'Consolas', monospace" font-size="22" font-weight="800" fill="#4ADE80">48</text>
+    <text x="74" y="34" font-family="'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#86EFAC">Healthy (&lt; 70%)</text>
+    <text x="74" y="53" font-family="'Segoe UI', sans-serif" font-size="12" fill="#94A3B8">Smooth multitasking · Idle</text>
+  </g>
+
+  <!-- State 2: Warning Amber -->
+  <g transform="translate(390, 62)">
+    <rect width="320" height="72" rx="12" fill="#161B24" stroke="#F59E0B" stroke-opacity="0.45"/>
+    <rect x="14" y="14" width="44" height="44" rx="9" fill="#16120A" stroke="#F59E0B" stroke-width="2"/>
+    <text x="36" y="44" text-anchor="middle" font-family="'Consolas', monospace" font-size="22" font-weight="800" fill="#FBBF24">76</text>
+    <text x="74" y="34" font-family="'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#FCD34D">Elevated (70% – 84%)</text>
+    <text x="74" y="53" font-family="'Segoe UI', sans-serif" font-size="12" fill="#94A3B8">Auto-Guard ready on threshold</text>
+  </g>
+
+  <!-- State 3: High Red -->
+  <g transform="translate(744, 62)">
+    <rect width="320" height="72" rx="12" fill="#161B24" stroke="#EF4444" stroke-opacity="0.45"/>
+    <rect x="14" y="14" width="44" height="44" rx="9" fill="#170C0D" stroke="#EF4444" stroke-width="2"/>
+    <text x="36" y="44" text-anchor="middle" font-family="'Consolas', monospace" font-size="22" font-weight="800" fill="#F87171">91</text>
+    <text x="74" y="34" font-family="'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#FCA5A5">Critical (≥ 85%)</text>
+    <text x="74" y="53" font-family="'Segoe UI', sans-serif" font-size="12" fill="#94A3B8">Triggers Light / Deep RAMMap purge</text>
+  </g>
+</svg>
