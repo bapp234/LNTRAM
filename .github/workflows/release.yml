@@ -1,0 +1,67 @@
+name: Release Windows Binary
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.3)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build LNTRAM Windows executable
+        run: npx tauri build --no-bundle
+
+      - name: Package portable binary & SHA256 checksum
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Copy-Item "src-tauri\target\release\lntram.exe" "release-assets\LNTRAM.exe" -Force
+          $hash = (Get-FileHash "release-assets\LNTRAM.exe" -Algorithm SHA256).Hash.ToLower()
+          "$hash  LNTRAM.exe" | Set-Content -Path "release-assets\SHA256SUMS.txt" -Encoding UTF8
+          Get-ChildItem release-assets
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
+        run: |
+          $tag = $env:TAG_NAME
+          $exists = gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag release-assets/LNTRAM.exe release-assets/SHA256SUMS.txt --clobber
+          } else {
+            gh release create $tag release-assets/LNTRAM.exe release-assets/SHA256SUMS.txt `
+              --title "LNTRAM $tag" `
+              --generate-notes
+          }

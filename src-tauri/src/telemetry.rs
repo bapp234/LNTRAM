@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use sysinfo::{DiskKind, Disks, ProcessesToUpdate, System};
+use sysinfo::{DiskKind, Disks, MemoryRefreshKind, ProcessRefreshKind, ProcessesToUpdate, System};
 
 use crate::models::{HardwareProfile, ProcessMemInfo, SystemSnapshot};
 use crate::tweaks::{reg_ops, svc_ops};
@@ -32,8 +32,12 @@ pub fn build_system_snapshot() -> SystemSnapshot {
 }
 
 fn collect_memory_and_processes(sys: &mut System) -> (f64, f64, usize, Vec<ProcessMemInfo>) {
-    sys.refresh_memory();
-    sys.refresh_processes(ProcessesToUpdate::All, true);
+    sys.refresh_memory_specifics(MemoryRefreshKind::nothing().with_ram());
+    sys.refresh_processes_specifics(
+        ProcessesToUpdate::All,
+        true,
+        ProcessRefreshKind::nothing().with_memory(),
+    );
 
     let used_mb = sys.used_memory() as f64 / (1024.0 * 1024.0);
     let total_mb = sys.total_memory() as f64 / (1024.0 * 1024.0);

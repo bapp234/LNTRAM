@@ -117,6 +117,7 @@ export interface GuardConfig {
   enabled: boolean;
   threshold_pct: number;
   cooldown_mins: number;
+  cooldown_secs: number;
   mode: string;
   auto_runs: number;
   last_auto_freed_mb: number;

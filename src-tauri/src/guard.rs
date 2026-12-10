@@ -1,10 +1,10 @@
 use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use sysinfo::System;
+use sysinfo::{MemoryRefreshKind, System};
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
@@ -17,6 +17,7 @@ const TRAY_ID: &str = "lntram-tray";
 pub struct GuardState {
     pub config: Mutex<GuardConfig>,
     pub force_exit: AtomicBool,
+    pub config_rev: AtomicU64,
 }
 
 impl GuardState {
@@ -24,6 +25,7 @@ impl GuardState {
         Arc::new(Self {
             config: Mutex::new(load_config()),
             force_exit: AtomicBool::new(false),
+            config_rev: AtomicU64::new(0),
         })
     }
 
@@ -37,7 +39,9 @@ impl GuardState {
 
     pub fn update_config(&self, mut cfg: GuardConfig) -> Result<GuardConfig, String> {
         cfg.threshold_pct = cfg.threshold_pct.clamp(65, 95);
-        cfg.cooldown_mins = cfg.cooldown_mins.clamp(1, 60);
+        let secs = cfg.effective_cooldown_secs();
+        cfg.cooldown_secs = secs;
+        cfg.cooldown_mins = (secs / 60).max(1);
         if cfg.mode != "light" && cfg.mode != "deep" {
             cfg.mode = "light".to_string();
         }
@@ -46,6 +50,7 @@ impl GuardState {
             cfg.last_auto_freed_mb = guard.last_auto_freed_mb;
             *guard = cfg.clone();
         }
+        self.config_rev.fetch_add(1, Ordering::SeqCst);
         save_config(&cfg)?;
         Ok(cfg)
     }
@@ -60,7 +65,10 @@ fn load_config() -> GuardConfig {
     let Ok(text) = fs::read_to_string(config_path()) else {
         return GuardConfig::default();
     };
-    serde_json::from_str::<GuardConfig>(&text).unwrap_or_default()
+    let mut cfg = serde_json::from_str::<GuardConfig>(&text).unwrap_or_default();
+    cfg.cooldown_secs = cfg.effective_cooldown_secs();
+    cfg.cooldown_mins = (cfg.cooldown_secs / 60).max(1);
+    cfg
 }
 
 fn save_config(cfg: &GuardConfig) -> Result<(), String> {
@@ -182,39 +190,51 @@ pub fn setup_tray(app: &AppHandle, state: Arc<GuardState>) -> tauri::Result<()> 
     Ok(())
 }
 
-fn refresh_tray_once(app: &AppHandle) {
-    let mut sys = System::new();
-    sys.refresh_memory();
+fn refresh_tray_with(app: &AppHandle, sys: &mut System) -> (u32, f64, f64) {
+    sys.refresh_memory_specifics(MemoryRefreshKind::nothing().with_ram());
     let total = sys.total_memory().max(1);
     let used = sys.used_memory();
     let pct = ((used as f64 / total as f64) * 100.0).round() as u32;
-    update_tray_ram(
-        app,
-        pct,
-        used as f64 / (1024.0 * 1024.0 * 1024.0),
-        total as f64 / (1024.0 * 1024.0 * 1024.0),
-    );
+    let used_gb = used as f64 / (1024.0 * 1024.0 * 1024.0);
+    let total_gb = total as f64 / (1024.0 * 1024.0 * 1024.0);
+    update_tray_ram(app, pct, used_gb, total_gb);
+    (pct, used_gb, total_gb)
 }
 
-/// Pure-Rust monitor thread: updates live %RAM tray icon every 3s & triggers Auto-Guard when enabled.
+fn refresh_tray_once(app: &AppHandle) {
+    let mut sys = System::new();
+    let _ = refresh_tray_with(app, &mut sys);
+}
+
+/// Pure-Rust monitor thread: polls RAM every 1.5s, updates tray icon on % change,
+/// and triggers smooth fast-react Auto-Guard (with emergency panic bypass at >=88% or sudden spike).
 pub fn spawn_guard_thread(app: AppHandle, state: Arc<GuardState>) {
     std::thread::spawn(move || {
         let mut sys = System::new();
         let mut last_run: Option<Instant> = None;
         let mut last_pct: u32 = 999;
+        let mut seen_rev: u64 = state.config_rev.load(Ordering::SeqCst);
 
         loop {
-            std::thread::sleep(Duration::from_secs(3));
+            std::thread::sleep(Duration::from_millis(1500));
             if state.force_exit.load(Ordering::SeqCst) {
                 break;
             }
-            sys.refresh_memory();
+
+            let cur_rev = state.config_rev.load(Ordering::SeqCst);
+            if cur_rev != seen_rev {
+                seen_rev = cur_rev;
+                last_run = None;
+            }
+
+            sys.refresh_memory_specifics(MemoryRefreshKind::nothing().with_ram());
             let total = sys.total_memory();
             if total == 0 {
                 continue;
             }
             let used = sys.used_memory();
             let pct = ((used as f64 / total as f64) * 100.0).round() as u32;
+            let prev_pct = if last_pct == 999 { pct } else { last_pct };
             if pct != last_pct {
                 last_pct = pct;
                 update_tray_ram(
@@ -229,15 +249,28 @@ pub fn spawn_guard_thread(app: AppHandle, state: Arc<GuardState>) {
             if !cfg.enabled || pct < cfg.threshold_pct {
                 continue;
             }
-            let cooldown = Duration::from_secs((cfg.cooldown_mins as u64) * 60);
+
+            let cooldown = Duration::from_secs(cfg.effective_cooldown_secs() as u64);
+            let panic_pct = cfg.threshold_pct.saturating_add(10).clamp(88, 93);
+            let is_panic = pct >= panic_pct;
+            let is_spike = pct >= prev_pct.saturating_add(8);
+
             if let Some(prev) = last_run {
-                if prev.elapsed() < cooldown {
+                let elapsed = prev.elapsed();
+                let allowed = if is_panic {
+                    elapsed >= Duration::from_secs(15)
+                } else if is_spike {
+                    elapsed >= Duration::from_secs(20)
+                } else {
+                    elapsed >= cooldown
+                };
+                if !allowed {
                     continue;
                 }
             }
 
             let res = if cfg.mode == "deep" {
-                ram_trim::trim_deep_rammap()
+                ram_trim::trim_auto_deep()
             } else {
                 ram_trim::trim_light()
             };
@@ -245,8 +278,10 @@ pub fn spawn_guard_thread(app: AppHandle, state: Arc<GuardState>) {
             if let Ok(mut guard) = state.config.lock() {
                 guard.auto_runs += 1;
                 guard.last_auto_freed_mb = res.freed_mb;
+                let _ = save_config(&guard);
             }
-            refresh_tray_once(&app);
+            let (new_pct, _, _) = refresh_tray_with(&app, &mut sys);
+            last_pct = new_pct;
         }
     });
 }

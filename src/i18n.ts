@@ -29,6 +29,7 @@ const DICT: Record<Lang, Record<string, string>> = {
     guard_threshold: "Ngưỡng",
     guard_interval: "Lặp",
     guard_mode: "Mức",
+    sec_unit: "giây",
     min_unit: "phút",
     mode_light: "Nhẹ",
     mode_deep: "Xả sâu",
@@ -119,6 +120,7 @@ const DICT: Record<Lang, Record<string, string>> = {
     guard_threshold: "Threshold",
     guard_interval: "Interval",
     guard_mode: "Mode",
+    sec_unit: "s",
     min_unit: "min",
     mode_light: "Light",
     mode_deep: "Deep",
@@ -226,7 +228,11 @@ export function applyStaticI18n(): void {
   if (targetMark) targetMark.title = t("target_title");
 
   document.querySelectorAll<HTMLOptionElement>("#guard-cooldown option").forEach((opt) => {
-    opt.textContent = `${opt.value} ${t("min_unit")}`;
+    const secs = Number(opt.value);
+    opt.textContent =
+      secs < 60
+        ? `${secs} ${t("sec_unit")}`
+        : `${Math.round(secs / 60)} ${t("min_unit")}`;
   });
 
   const btnLang = document.getElementById("btn-lang");
