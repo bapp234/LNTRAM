@@ -93,12 +93,21 @@ fn compute_health_alerts(
     if hw_ops::is_pagefile_disabled() {
         alerts.push("Pagefile đang bị tắt — dễ crash app khi đầy RAM, nên bật lại Pagefile.".to_string());
     }
-    if hw.gpu_kind == "igpu_intel" || hw.gpu_kind == "igpu_amd" || hw.gpu_kind == "none" {
+    let dwm_lean_on = reg_ops::read_dword(
+        "HKCU",
+        r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+        "TaskbarAnimations",
+    ) == Some(0)
+        && reg_ops::read_dword("HKCU", r"Software\Microsoft\Windows\DWM", "EnableAeroPeek") == Some(0);
+
+    if (hw.gpu_kind == "igpu_intel" || hw.gpu_kind == "igpu_amd" || hw.gpu_kind == "none")
+        && (!dwm_lean_on || hw.power_mode == "default")
+    {
         alerts.push(format!(
             "Phát hiện {} (dùng chung băng thông RAM) — nên bật DWM Lean & Cân bằng iGPU.",
             hw.gpu_name
         ));
-    } else if hw.has_dual_gpu {
+    } else if hw.has_dual_gpu && !hw_ops::is_dual_gpu_pref_applied() {
         alerts.push(format!(
             "Máy 2 GPU ({}) — nên bật gán app nền sang iGPU để chừa VRAM GPU rời.",
             hw.gpu_name
@@ -113,7 +122,12 @@ fn compute_health_alerts(
     if hw.sysmain_running && total_gb <= 8.5 {
         alerts.push("SysMain đang chạy trên máy ≤ 8GB RAM — nên tắt.".to_string());
     }
-    if used_pct >= 80.0 {
+    let browser_saver_on = reg_ops::read_dword(
+        "HKLM",
+        r"SOFTWARE\Policies\Google\Chrome",
+        "HighEfficiencyModeEnabled",
+    ) == Some(1);
+    if used_pct >= 80.0 && !browser_saver_on {
         alerts.push(format!("RAM đang ở mức {:.0}% — nên bật Memory Saver cho Chrome/Edge.", used_pct));
     }
     alerts

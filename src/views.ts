@@ -76,42 +76,131 @@ export function renderOverview(data: SystemSnapshot): void {
     .join("");
 }
 
-export function renderTweaks(tweaks: TweakStatus[], selected: Set<string>): void {
+export type TweakGroupKey = "ram_sys" | "gpu_vram" | "cpu_disk" | "advanced";
+
+interface GroupMeta {
+  key: TweakGroupKey;
+  viTitle: string;
+  enTitle: string;
+  viSub: string;
+  enSub: string;
+}
+
+const TWEAK_GROUPS: GroupMeta[] = [
+  {
+    key: "ram_sys",
+    viTitle: "RAM, Trình duyệt & Dịch vụ nền",
+    enTitle: "RAM, Browsers & Background Services",
+    viSub: "Giảm chiếm RAM lúc mở máy và khi lướt nhiều tab",
+    enSub: "Cuts post-boot RAM and background browser/service bloat",
+  },
+  {
+    key: "gpu_vram",
+    viTitle: "Đồ họa, iGPU & VRAM",
+    enTitle: "Graphics, iGPU & VRAM",
+    viSub: "Giảm tải dwm.exe, băng thông RAM chung & giật video",
+    enSub: "Cuts dwm.exe load, shared RAM bandwidth & video stutter",
+  },
+  {
+    key: "cpu_disk",
+    viTitle: "CPU, Nhiệt độ & Ổ đĩa SSD",
+    enTitle: "CPU, Thermals & SSD",
+    viSub: "Tăng độ nhạy cửa sổ, chừa điện iGPU & giảm ghi rác SSD",
+    enSub: "Improves responsiveness, reserves iGPU TDP & cuts SSD writes",
+  },
+  {
+    key: "advanced",
+    viTitle: "Nâng cao (Giảm sâu ≤ 3GB)",
+    enTitle: "Advanced (Deep ≤ 3GB)",
+    viSub: "Chỉ bật nếu không dùng giả lập Hyper-V / WSL2 / Docker",
+    enSub: "Enable only if you don't use Hyper-V emulators / WSL2 / Docker",
+  },
+];
+
+export function classifyTweakGroup(tw: TweakStatus): TweakGroupKey {
+  if (tw.category === "Nâng cao") return "advanced";
+  if (
+    tw.id === "disable_transparency" ||
+    tw.category === "Đồ họa / iGPU" ||
+    tw.category === "Đồ họa / VRAM"
+  ) {
+    return "gpu_vram";
+  }
+  if (tw.category === "CPU & Nhiệt" || tw.category === "Ổ đĩa") return "cpu_disk";
+  return "ram_sys";
+}
+
+function renderTweakRow(raw: TweakStatus, selected: Set<string>): string {
+  const tw = localizeTweak(raw);
+  const checked = selected.has(tw.id) ? "checked" : "";
+  const stateChip = tw.applied
+    ? `<span class="chip ok">${t("chip_applied")}</span>`
+    : tw.est_ram_mb > 0
+      ? `<span class="chip tabular">-${tw.est_ram_mb} MB</span>`
+      : `<span class="chip">${escapeHtml(tw.category)}</span>`;
+  const riskChip =
+    tw.risk === "Cảnh báo" ? `<span class="chip err">${t("chip_warn")}</span>` : "";
+  const timingChip = tw.applied
+    ? ""
+    : tw.requires_reboot
+      ? `<span class="chip">${t("chip_reboot")}</span>`
+      : `<span class="chip ok">${t("chip_instant")}</span>`;
+
+  return `
+    <label class="tweak-row" title="${escapeHtml(tw.limitation)}">
+      <div class="tweak-left">
+        <input type="checkbox" class="tweak-chk" data-id="${tw.id}" ${checked} />
+        <div>
+          <div class="tweak-title">${escapeHtml(tw.name)}</div>
+          <div class="tweak-sub">${escapeHtml(tw.description)}</div>
+        </div>
+      </div>
+      <div class="tweak-right">
+        ${riskChip}${timingChip}${stateChip}
+      </div>
+    </label>`;
+}
+
+export function renderTweaks(
+  tweaks: TweakStatus[],
+  selected: Set<string>,
+  catFilter = "ALL"
+): void {
   const est = tweaks
-    .filter((t) => selected.has(t.id) && !t.applied)
-    .reduce((sum, t) => sum + t.est_ram_mb, 0);
+    .filter((tw) => selected.has(tw.id) && !tw.applied)
+    .reduce((sum, tw) => sum + tw.est_ram_mb, 0);
   $("est-saving").textContent = est > 0 ? `${t("est_prefix")} -${est} MB` : t("est_done");
 
-  $("tweaks-list").innerHTML = tweaks
-    .map((raw) => {
-      const tw = localizeTweak(raw);
-      const checked = selected.has(tw.id) ? "checked" : "";
-      const stateChip = tw.applied
-        ? `<span class="chip ok">${t("chip_applied")}</span>`
-        : tw.est_ram_mb > 0
-          ? `<span class="chip tabular">-${tw.est_ram_mb} MB</span>`
-          : `<span class="chip">${escapeHtml(tw.category)}</span>`;
-      const riskChip =
-        tw.risk === "Cảnh báo" ? `<span class="chip err">${t("chip_warn")}</span>` : "";
-      const timingChip = tw.applied
-        ? ""
-        : tw.requires_reboot
-          ? `<span class="chip">${t("chip_reboot")}</span>`
-          : `<span class="chip ok">${t("chip_instant")}</span>`;
+  const groupsToShow =
+    catFilter === "ALL" ? TWEAK_GROUPS : TWEAK_GROUPS.filter((g) => g.key === catFilter);
+
+  $("tweaks-list").innerHTML = groupsToShow
+    .map((grp) => {
+      const items = tweaks.filter((tw) => classifyTweakGroup(tw) === grp.key);
+      if (items.length === 0) return "";
+      const selCount = items.filter((tw) => selected.has(tw.id)).length;
+      const appliedCount = items.filter((tw) => tw.applied).length;
+      const allSelected = selCount === items.length;
+      const openAttr =
+        catFilter !== "ALL" || grp.key !== "advanced" || selCount > 0 ? "open" : "";
+      const title = isEn() ? grp.enTitle : grp.viTitle;
+      const sub = isEn() ? grp.enSub : grp.viSub;
+      const btnLabel = allSelected ? t("grp_clear_all") : t("grp_toggle_all");
 
       return `
-        <label class="tweak-row" title="${escapeHtml(tw.limitation)}">
-          <div class="tweak-left">
-            <input type="checkbox" class="tweak-chk" data-id="${tw.id}" ${checked} />
+        <details class="tweak-group" data-group="${grp.key}" ${openAttr}>
+          <summary class="tweak-group-head">
             <div>
-              <div class="tweak-title">${escapeHtml(tw.name)}</div>
-              <div class="tweak-sub">${escapeHtml(tw.description)}</div>
+              <div class="tweak-group-title">${escapeHtml(title)} <span class="chip tabular">${selCount}/${items.length}</span></div>
+              <div class="tweak-group-sub">${escapeHtml(sub)}</div>
             </div>
-          </div>
-          <div class="tweak-right">
-            ${riskChip}${timingChip}${stateChip}
-          </div>
-        </label>`;
+            <div class="tweak-group-meta">
+              ${appliedCount > 0 ? `<span class="chip ok tabular">${appliedCount} ${t("chip_applied")}</span>` : ""}
+              <button type="button" class="btn subtle sm btn-grp-toggle" data-group="${grp.key}" data-select="${allSelected ? "0" : "1"}">${btnLabel}</button>
+            </div>
+          </summary>
+          <div>${items.map((tw) => renderTweakRow(tw, selected)).join("")}</div>
+        </details>`;
     })
     .join("");
 }

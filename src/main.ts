@@ -15,6 +15,7 @@ import { bindGuardControls, loadGuardConfig } from "./guard_ui";
 import { bindHardwareControls } from "./hw_ui";
 import { applyStaticI18n, getLang, isEn, setLang, t } from "./i18n";
 import {
+  classifyTweakGroup,
   escapeHtml,
   renderBackup,
   renderCleanSummary,
@@ -34,6 +35,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 let activeTab = "overview";
 let tweaksCache: TweakStatus[] = [];
 let selectedTweaks = new Set<string>();
+let activeTweakCat = "ALL";
 let cleanCache: CleanSummary | null = null;
 let activeDriveFilter = "ALL";
 let lastRamMb = 0;
@@ -94,7 +96,7 @@ function selectByProfile(profile: string): void {
           : true;
     if (pick) selectedTweaks.add(t.id);
   }
-  renderTweaks(tweaksCache, selectedTweaks);
+  renderTweaks(tweaksCache, selectedTweaks, activeTweakCat);
   bindTweakCheckboxes();
 }
 
@@ -104,7 +106,23 @@ function bindTweakCheckboxes(): void {
       const id = chk.dataset.id ?? "";
       if (chk.checked) selectedTweaks.add(id);
       else selectedTweaks.delete(id);
-      renderTweaks(tweaksCache, selectedTweaks);
+      renderTweaks(tweaksCache, selectedTweaks, activeTweakCat);
+      bindTweakCheckboxes();
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>(".btn-grp-toggle").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const grp = btn.dataset.group ?? "";
+      const select = btn.dataset.select === "1";
+      for (const tw of tweaksCache) {
+        if (classifyTweakGroup(tw) === grp) {
+          if (select) selectedTweaks.add(tw.id);
+          else selectedTweaks.delete(tw.id);
+        }
+      }
+      renderTweaks(tweaksCache, selectedTweaks, activeTweakCat);
       bindTweakCheckboxes();
     });
   });
@@ -173,7 +191,7 @@ async function loadTweaks(): Promise<void> {
   if (selectedTweaks.size === 0) {
     selectByProfile("safe");
   } else {
-    renderTweaks(tweaksCache, selectedTweaks);
+    renderTweaks(tweaksCache, selectedTweaks, activeTweakCat);
     bindTweakCheckboxes();
   }
 }
@@ -434,6 +452,16 @@ void invoke("set_tray_language", { lang: getLang() }).catch(() => {});
 setupTabs();
 document.querySelectorAll<HTMLButtonElement>(".seg-btn[data-profile]").forEach((b) => {
   b.addEventListener("click", () => selectByProfile(b.dataset.profile ?? "safe"));
+});
+document.querySelectorAll<HTMLButtonElement>("#tweak-cat-bar .cat-pill").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    activeTweakCat = btn.dataset.cat ?? "ALL";
+    document.querySelectorAll<HTMLButtonElement>("#tweak-cat-bar .cat-pill").forEach((p) => {
+      p.classList.toggle("active", p === btn);
+    });
+    renderTweaks(tweaksCache, selectedTweaks, activeTweakCat);
+    bindTweakCheckboxes();
+  });
 });
 $("btn-lang").addEventListener("click", () => {
   setLang(getLang() === "vi" ? "en" : "vi");

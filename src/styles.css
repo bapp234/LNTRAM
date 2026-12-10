@@ -315,6 +315,49 @@ body {
 .seg-btn.active { background: var(--surface-hover); color: var(--text); font-weight: 600; }
 .saving-text { font-size: 13px; font-weight: 600; color: var(--ok); }
 
+.cat-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+.cat-pill {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 11px;
+  cursor: pointer;
+}
+.cat-pill:hover { color: var(--text); border-color: #363b47; }
+.cat-pill.active {
+  background: rgba(76, 141, 255, 0.16);
+  border-color: var(--accent);
+  color: #dbeafe;
+  font-weight: 600;
+}
+.tweak-groups { display: flex; flex-direction: column; gap: 10px; }
+.tweak-group {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.tweak-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.tweak-group:not([open]) .tweak-group-head { border-bottom: none; }
+.tweak-group-head::-webkit-details-marker { display: none; }
+.tweak-group-title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.tweak-group-sub { font-size: 11.5px; color: var(--muted); font-weight: 400; }
+.tweak-group-meta { display: flex; align-items: center; gap: 8px; }
+
 .tweak-row {
   display: flex;
   align-items: center;

@@ -113,7 +113,8 @@ pub fn download_and_apply_update(download_url: &str) -> Result<(), String> {
 
     let current_exe =
         std::env::current_exe().map_err(|e| format!("Không xác định được file exe hiện tại: {e}"))?;
-    let new_exe = current_exe.with_extension("exe.new");
+    let temp_dir = std::env::temp_dir();
+    let new_exe = temp_dir.join("lntram_update_payload.exe");
     let new_exe_str = new_exe.to_string_lossy().to_string();
 
     let status = Command::new("curl.exe")
@@ -143,11 +144,12 @@ pub fn download_and_apply_update(download_url: &str) -> Result<(), String> {
         return Err("File tải về không phải tệp .exe hợp lệ (hủy cập nhật).".to_string());
     }
 
-    let temp_dir = std::env::temp_dir();
+    // Overwrite in-place via `copy /Y /B` (with UTF-8 chcp 65001 & retry loop) so the existing
+    // NTFS File ID, Desktop/Start Menu shortcuts (.lnk), and Taskbar Pins stay 100% intact.
     let bat_path = temp_dir.join("lntram_self_update.cmd");
     let cur_str = current_exe.to_string_lossy();
     let script = format!(
-        "@echo off\r\nping 127.0.0.1 -n 2 >nul\r\nmove /Y \"{new_exe_str}\" \"{cur_str}\" >nul\r\nstart \"\" \"{cur_str}\"\r\ndel \"%~f0\"\r\n"
+        "@echo off\r\nchcp 65001 >nul\r\nset \"SRC={new_exe_str}\"\r\nset \"DST={cur_str}\"\r\nfor /L %%i in (1,1,24) do (\r\n  copy /Y /B \"%SRC%\" \"%DST%\" >nul 2>&1 && goto :done\r\n  ping -n 1 -w 400 127.0.0.1 >nul\r\n)\r\n:done\r\ndel /F /Q \"%SRC%\" >nul 2>&1\r\nstart \"\" \"%DST%\"\r\ndel \"%~f0\"\r\n"
     );
     fs::write(&bat_path, script).map_err(|e| format!("Không tạo được script cập nhật: {e}"))?;
 
