@@ -5,13 +5,14 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use sysinfo::System;
-use tauri::image::Image;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
 use crate::models::GuardConfig;
-use crate::ram_trim;
+use crate::{ram_trim, tray_icon};
+
+const TRAY_ID: &str = "lntram-tray";
 
 pub struct GuardState {
     pub config: Mutex<GuardConfig>,
@@ -86,6 +87,16 @@ pub fn show_or_recreate_main_window(app: &AppHandle) {
         .build();
 }
 
+fn update_tray_ram(app: &AppHandle, pct: u32, used_gb: f64, total_gb: f64) {
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_icon(Some(tray_icon::render_ram_percent_icon(pct)));
+        let _ = tray.set_tooltip(Some(format!(
+            "RAM: {}% ({:.2} / {:.2} GB)",
+            pct, used_gb, total_gb
+        )));
+    }
+}
+
 pub fn setup_tray(app: &AppHandle, state: Arc<GuardState>) -> tauri::Result<()> {
     let open_i = MenuItemBuilder::with_id("open", "Mở LNTRAM").build(app)?;
     let light_i = MenuItemBuilder::with_id("trim_light", "Giải phóng nhẹ").build(app)?;
@@ -96,23 +107,38 @@ pub fn setup_tray(app: &AppHandle, state: Arc<GuardState>) -> tauri::Result<()> 
         .items(&[&open_i, &light_i, &deep_i, &quit_i])
         .build()?;
 
-    let icon = Image::from_bytes(include_bytes!("../icons/icon.png"))?;
-    let st_menu = state.clone();
+    let mut sys = System::new();
+    sys.refresh_memory();
+    let total = sys.total_memory().max(1);
+    let used = sys.used_memory();
+    let init_pct = ((used as f64 / total as f64) * 100.0).round() as u32;
+    let init_icon = tray_icon::render_ram_percent_icon(init_pct);
+    let init_tip = format!(
+        "RAM: {}% ({:.2} / {:.2} GB)",
+        init_pct,
+        used as f64 / (1024.0 * 1024.0 * 1024.0),
+        total as f64 / (1024.0 * 1024.0 * 1024.0)
+    );
 
-    TrayIconBuilder::with_id("lntram-tray")
-        .icon(icon)
-        .tooltip("LNTRAM — Auto-Guard")
+    let st_menu = state.clone();
+    TrayIconBuilder::with_id(TRAY_ID)
+        .icon(init_icon)
+        .tooltip(init_tip)
         .menu(&menu)
         .on_menu_event(move |app_handle, event| match event.id().as_ref() {
             "open" => show_or_recreate_main_window(app_handle),
             "trim_light" => {
-                std::thread::spawn(|| {
+                let ah = app_handle.clone();
+                std::thread::spawn(move || {
                     let _ = ram_trim::trim_light();
+                    refresh_tray_once(&ah);
                 });
             }
             "trim_deep" => {
-                std::thread::spawn(|| {
+                let ah = app_handle.clone();
+                std::thread::spawn(move || {
                     let _ = ram_trim::trim_deep_rammap();
+                    refresh_tray_once(&ah);
                 });
             }
             "quit" => {
@@ -136,19 +162,51 @@ pub fn setup_tray(app: &AppHandle, state: Arc<GuardState>) -> tauri::Result<()> 
     Ok(())
 }
 
-/// Lightweight pure-Rust watchdog thread (zero WebView2 overhead when window is closed).
-pub fn spawn_guard_thread(state: Arc<GuardState>) {
+fn refresh_tray_once(app: &AppHandle) {
+    let mut sys = System::new();
+    sys.refresh_memory();
+    let total = sys.total_memory().max(1);
+    let used = sys.used_memory();
+    let pct = ((used as f64 / total as f64) * 100.0).round() as u32;
+    update_tray_ram(
+        app,
+        pct,
+        used as f64 / (1024.0 * 1024.0 * 1024.0),
+        total as f64 / (1024.0 * 1024.0 * 1024.0),
+    );
+}
+
+/// Pure-Rust monitor thread: updates live %RAM tray icon every 3s & triggers Auto-Guard when enabled.
+pub fn spawn_guard_thread(app: AppHandle, state: Arc<GuardState>) {
     std::thread::spawn(move || {
         let mut sys = System::new();
         let mut last_run: Option<Instant> = None;
+        let mut last_pct: u32 = 999;
 
         loop {
-            std::thread::sleep(Duration::from_secs(10));
+            std::thread::sleep(Duration::from_secs(3));
             if state.force_exit.load(Ordering::SeqCst) {
                 break;
             }
+            sys.refresh_memory();
+            let total = sys.total_memory();
+            if total == 0 {
+                continue;
+            }
+            let used = sys.used_memory();
+            let pct = ((used as f64 / total as f64) * 100.0).round() as u32;
+            if pct != last_pct {
+                last_pct = pct;
+                update_tray_ram(
+                    &app,
+                    pct,
+                    used as f64 / (1024.0 * 1024.0 * 1024.0),
+                    total as f64 / (1024.0 * 1024.0 * 1024.0),
+                );
+            }
+
             let cfg = state.get_config();
-            if !cfg.enabled {
+            if !cfg.enabled || pct < cfg.threshold_pct {
                 continue;
             }
             let cooldown = Duration::from_secs((cfg.cooldown_mins as u64) * 60);
@@ -156,15 +214,6 @@ pub fn spawn_guard_thread(state: Arc<GuardState>) {
                 if prev.elapsed() < cooldown {
                     continue;
                 }
-            }
-            sys.refresh_memory();
-            let total = sys.total_memory();
-            if total == 0 {
-                continue;
-            }
-            let pct = ((sys.used_memory() as f64 / total as f64) * 100.0) as u32;
-            if pct < cfg.threshold_pct {
-                continue;
             }
 
             let res = if cfg.mode == "deep" {
@@ -177,6 +226,7 @@ pub fn spawn_guard_thread(state: Arc<GuardState>) {
                 guard.auto_runs += 1;
                 guard.last_auto_freed_mb = res.freed_mb;
             }
+            refresh_tray_once(&app);
         }
     });
 }

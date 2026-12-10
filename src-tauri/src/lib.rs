@@ -4,6 +4,7 @@ mod models;
 mod ram_trim;
 mod snapshot;
 mod telemetry;
+mod tray_icon;
 mod tweaks;
 mod updater;
 
@@ -171,7 +172,7 @@ pub fn run() {
         .manage(guard_state)
         .setup(move |app| {
             guard::setup_tray(app.handle(), tray_state)?;
-            guard::spawn_guard_thread(bg_state);
+            guard::spawn_guard_thread(app.handle().clone(), bg_state);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
