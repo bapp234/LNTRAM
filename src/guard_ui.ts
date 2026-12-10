@@ -36,12 +36,30 @@ function syncTriggerState(trigger: "threshold" | "timer"): void {
   $<HTMLInputElement>("guard-threshold").disabled = isTimer;
 }
 
+function syncRamTargetMarker(cfg: GuardConfig): void {
+  const mark = document.getElementById("ram-bar-target");
+  if (!mark) return;
+  const isTimer = cfg.trigger_mode === "timer";
+  if (isTimer) {
+    mark.classList.add("hidden");
+    return;
+  }
+  const pct = Math.min(99, Math.max(1, Math.round(cfg.threshold_pct)));
+  mark.classList.remove("hidden");
+  mark.style.left = `${pct}%`;
+  mark.style.opacity = cfg.enabled ? "1" : "0.35";
+  mark.title = isEn()
+    ? `Auto-Guard threshold: ${pct}%`
+    : `Ngưỡng tự xả Auto-Guard: ${pct}%`;
+}
+
 function renderGuard(cfg: GuardConfig): void {
   const trigger: "threshold" | "timer" = cfg.trigger_mode === "timer" ? "timer" : "threshold";
   $<HTMLInputElement>("guard-enabled").checked = cfg.enabled;
   $<HTMLSelectElement>("guard-trigger").value = trigger;
   $<HTMLInputElement>("guard-threshold").value = String(Math.min(100, Math.max(0, Math.round(cfg.threshold_pct))));
   syncTriggerState(trigger);
+  syncRamTargetMarker(cfg);
 
   const secs = Math.min(3600, Math.max(30, cfg.cooldown_secs > 0 ? cfg.cooldown_secs : cfg.cooldown_mins * 60));
   const useMins = secs >= 60 && secs % 60 === 0;

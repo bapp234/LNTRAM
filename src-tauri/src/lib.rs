@@ -40,6 +40,13 @@ async fn apply_tweaks(app: tauri::AppHandle, ids: Vec<String>) -> Result<ApplyRe
 }
 
 #[tauri::command]
+async fn revert_single_tweak(id: String) -> Result<ApplyResult, String> {
+    tauri::async_runtime::spawn_blocking(move || tweaks::revert::revert_single_tweak(&id))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn restore_backup(app: tauri::AppHandle) -> Result<ApplyResult, String> {
     tauri::async_runtime::spawn_blocking(move || tweaks::restore_backup(&app))
         .await
@@ -210,6 +217,7 @@ pub fn run() {
             get_system_snapshot,
             list_tweaks,
             apply_tweaks,
+            revert_single_tweak,
             restore_backup,
             get_backup_info,
             list_startup_and_services,

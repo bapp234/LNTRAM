@@ -2,6 +2,7 @@ pub mod catalog;
 pub mod hw_ops;
 pub mod oem_scanner;
 pub mod reg_ops;
+pub mod revert;
 pub mod svc_ops;
 
 use serde::Serialize;

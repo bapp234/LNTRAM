@@ -8,20 +8,18 @@ import type {
   StartupAndServices,
   SystemSnapshot,
   TrimResult,
-  TweakStatus,
   UpdateCheckResult,
 } from "./types";
 import { bindGuardControls, loadGuardConfig } from "./guard_ui";
 import { bindHardwareControls } from "./hw_ui";
 import { applyStaticI18n, getLang, isEn, setLang, t } from "./i18n";
+import { initTweakControls, loadTweaks } from "./tweak_ui";
 import {
-  classifyTweakGroup,
   escapeHtml,
   renderBackup,
   renderCleanSummary,
   renderOverview,
   renderStartupAndServices,
-  renderTweaks,
 } from "./views";
 
 interface ProgressEvent {
@@ -33,11 +31,9 @@ interface ProgressEvent {
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 let activeTab = "overview";
-let tweaksCache: TweakStatus[] = [];
-let selectedTweaks = new Set<string>();
-let activeTweakCat = "ALL";
 let cleanCache: CleanSummary | null = null;
 let activeDriveFilter = "ALL";
+let lastSnapshot: SystemSnapshot | null = null;
 let lastRamMb = 0;
 let busy = false;
 
@@ -78,52 +74,6 @@ function setupTabs(): void {
         v.classList.toggle("active", v.id === `tab-${activeTab}`);
       });
       void loadActiveTab();
-    });
-  });
-}
-
-function selectByProfile(profile: string): void {
-  document.querySelectorAll<HTMLButtonElement>(".seg-btn").forEach((b) => {
-    b.classList.toggle("active", b.dataset.profile === profile);
-  });
-  selectedTweaks.clear();
-  for (const t of tweaksCache) {
-    const pick =
-      profile === "safe"
-        ? t.profile === "safe"
-        : profile === "multitask_8gb"
-          ? t.profile === "safe" || t.profile === "multitask_8gb"
-          : true;
-    if (pick) selectedTweaks.add(t.id);
-  }
-  renderTweaks(tweaksCache, selectedTweaks, activeTweakCat);
-  bindTweakCheckboxes();
-}
-
-function bindTweakCheckboxes(): void {
-  document.querySelectorAll<HTMLInputElement>(".tweak-chk").forEach((chk) => {
-    chk.addEventListener("change", () => {
-      const id = chk.dataset.id ?? "";
-      if (chk.checked) selectedTweaks.add(id);
-      else selectedTweaks.delete(id);
-      renderTweaks(tweaksCache, selectedTweaks, activeTweakCat);
-      bindTweakCheckboxes();
-    });
-  });
-  document.querySelectorAll<HTMLButtonElement>(".btn-grp-toggle").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const grp = btn.dataset.group ?? "";
-      const select = btn.dataset.select === "1";
-      for (const tw of tweaksCache) {
-        if (classifyTweakGroup(tw) === grp) {
-          if (select) selectedTweaks.add(tw.id);
-          else selectedTweaks.delete(tw.id);
-        }
-      }
-      renderTweaks(tweaksCache, selectedTweaks, activeTweakCat);
-      bindTweakCheckboxes();
     });
   });
 }
@@ -181,19 +131,10 @@ function bindRestoreButton(): void {
 
 async function loadOverview(): Promise<void> {
   const snap = await invoke<SystemSnapshot>("get_system_snapshot");
+  lastSnapshot = snap;
   lastRamMb = snap.ram_used_mb;
   renderOverview(snap);
   await loadGuardConfig();
-}
-
-async function loadTweaks(): Promise<void> {
-  tweaksCache = await invoke<TweakStatus[]>("list_tweaks");
-  if (selectedTweaks.size === 0) {
-    selectByProfile("safe");
-  } else {
-    renderTweaks(tweaksCache, selectedTweaks, activeTweakCat);
-    bindTweakCheckboxes();
-  }
 }
 
 function bindServiceToggles(): void {
@@ -249,55 +190,6 @@ async function loadActiveTab(): Promise<void> {
   } catch (err) {
     showNotice(String(err), "err");
   } finally {
-    setProgress(false);
-  }
-}
-
-async function applySelected(): Promise<void> {
-  if (busy) return;
-  const ids = Array.from(selectedTweaks);
-  if (ids.length === 0) {
-    showNotice(isEn() ? "Select at least 1 tweak to apply." : "Chọn ít nhất 1 mục để áp dụng.", "err");
-    return;
-  }
-  if (ids.includes("disable_vbs_hvci") || ids.includes("disable_hypervisor")) {
-    const ok = confirm(
-      isEn()
-        ? "Advanced tweaks (HVCI / Hypervisor) require a restart. Disabling Hypervisor stops Hyper-V emulators, Docker, and WSL2 until you click Restore. Continue?"
-        : "Mục nâng cao (HVCI / Hypervisor) cần khởi động lại máy. Tắt Hypervisor sẽ khiến MuMu (Hyper-V), Docker và WSL2 tạm không chạy cho tới khi bạn bấm Khôi phục. Tiếp tục?"
-    );
-    if (!ok) return;
-  }
-  busy = true;
-  const btn = $<HTMLButtonElement>("btn-apply");
-  setButtonBusy(btn, true, t("btn_apply_busy"));
-  setProgress(true, isEn() ? "Backing up original configuration..." : "Đang sao lưu cấu hình gốc...", 5);
-  try {
-    const res = await invoke<ApplyResult>("apply_tweaks", { ids });
-    if (res.failed.length > 0) {
-      showNotice(
-        isEn()
-          ? `Applied ${res.applied_ids.length}, failed ${res.failed.length}: ${res.failed[0]}`
-          : `Áp dụng ${res.applied_ids.length} mục, lỗi ${res.failed.length}: ${res.failed[0]}`,
-        "err"
-      );
-    } else {
-      const msg = res.reboot_required
-        ? isEn()
-          ? `Applied ${res.applied_ids.length} tweaks. Restart Windows to take effect.`
-          : `Đã áp dụng ${res.applied_ids.length} mục. Khởi động lại máy để có hiệu lực.`
-        : isEn()
-          ? `Applied ${res.applied_ids.length} tweaks.`
-          : `Đã áp dụng ${res.applied_ids.length} mục.`;
-      showNotice(msg, "ok");
-    }
-    await loadTweaks();
-    await loadOverview();
-  } catch (err) {
-    showNotice(String(err), "err");
-  } finally {
-    busy = false;
-    setButtonBusy(btn, false, t("btn_apply"));
     setProgress(false);
   }
 }
@@ -450,24 +342,21 @@ async function checkUpdate(): Promise<void> {
 applyStaticI18n();
 void invoke("set_tray_language", { lang: getLang() }).catch(() => {});
 setupTabs();
-document.querySelectorAll<HTMLButtonElement>(".seg-btn[data-profile]").forEach((b) => {
-  b.addEventListener("click", () => selectByProfile(b.dataset.profile ?? "safe"));
-});
-document.querySelectorAll<HTMLButtonElement>("#tweak-cat-bar .cat-pill").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    activeTweakCat = btn.dataset.cat ?? "ALL";
-    document.querySelectorAll<HTMLButtonElement>("#tweak-cat-bar .cat-pill").forEach((p) => {
-      p.classList.toggle("active", p === btn);
-    });
-    renderTweaks(tweaksCache, selectedTweaks, activeTweakCat);
-    bindTweakCheckboxes();
-  });
+initTweakControls({
+  getSnapshot: () => lastSnapshot,
+  isBusy: () => busy,
+  setBusy: (v) => {
+    busy = v;
+  },
+  setButtonBusy,
+  onNotify: showNotice,
+  onProgress: setProgress,
+  onOverviewRefresh: loadOverview,
 });
 $("btn-lang").addEventListener("click", () => {
   setLang(getLang() === "vi" ? "en" : "vi");
   void loadActiveTab();
 });
-$("btn-apply").addEventListener("click", () => void applySelected());
 $("btn-refresh").addEventListener("click", () => void loadActiveTab());
 $("btn-trim-light").addEventListener("click", () => void runTrim("light"));
 $("btn-trim-deep").addEventListener("click", () => void runTrim("deep"));

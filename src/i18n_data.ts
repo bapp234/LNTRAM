@@ -56,9 +56,9 @@ export const TWEAKS_EN: Record<string, TweakText> = {
     limitation: "Requires restart for full effect.",
   },
   disable_hags_lowram: {
-    name: "Disable HAGS (Reduce Shared VRAM on 4–8GB)",
-    description: "Turns off Hardware-Accelerated GPU Scheduling to cut VRAM allocation overhead on low RAM.",
-    limitation: "Requires restart; keep enabled if using RTX 40-series DLSS Frame Generation.",
+    name: "Disable HAGS (Reduce Shared VRAM on iGPU)",
+    description: "Turns off Hardware-Accelerated GPU Scheduling to cut VRAM overhead on iGPUs or low RAM.",
+    limitation: "Requires restart; keep enabled on RTX 40-series GPUs using DLSS Frame Generation.",
   },
   consolidate_svchost: {
     name: "Consolidate svchost.exe Processes",
@@ -77,8 +77,8 @@ export const TWEAKS_EN: Record<string, TweakText> = {
   },
   disable_sysmain: {
     name: "Disable SysMain (Superfetch)",
-    description: "Stops immediately; reduces aggressive 85–95% RAM pinning on 4–8GB machines.",
-    limitation: "Instant effect; first cold app launch on an HDD may be ~0.3s slower.",
+    description: "Stops immediately; reduces aggressive background RAM pinning on HDD or ≤ 8GB RAM systems.",
+    limitation: "Instant effect; on 16GB+ SSD systems it can safely stay enabled.",
   },
   disable_telemetry: {
     name: "Disable Telemetry (DiagTrack)",

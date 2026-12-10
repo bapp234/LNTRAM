@@ -35,9 +35,6 @@ export function renderOverview(data: SystemSnapshot): void {
   fill.style.width = `${Math.min(100, data.ram_used_pct).toFixed(1)}%`;
   fill.classList.toggle("high", data.ram_used_pct >= 80);
 
-  const targetPct = totalGb > 0 ? Math.min(95, (3.0 / totalGb) * 100) : 38;
-  $("ram-bar-target").style.left = `${targetPct.toFixed(1)}%`;
-
   const adminEl = $("admin-state");
   adminEl.className = data.is_admin ? "status-tag ok" : "status-tag warn";
   adminEl.textContent = data.is_admin ? t("admin_ok") : t("admin_missing");
@@ -110,8 +107,8 @@ const TWEAK_GROUPS: GroupMeta[] = [
   },
   {
     key: "advanced",
-    viTitle: "Nâng cao (Giảm sâu ≤ 3GB)",
-    enTitle: "Advanced (Deep ≤ 3GB)",
+    viTitle: "Nâng cao (Tối ưu sâu)",
+    enTitle: "Advanced (Deep Tuning)",
     viSub: "Chỉ bật nếu không dùng giả lập Hyper-V / WSL2 / Docker",
     enSub: "Enable only if you don't use Hyper-V emulators / WSL2 / Docker",
   },
@@ -133,8 +130,11 @@ export function classifyTweakGroup(tw: TweakStatus): TweakGroupKey {
 function renderTweakRow(raw: TweakStatus, selected: Set<string>): string {
   const tw = localizeTweak(raw);
   const checked = selected.has(tw.id) ? "checked" : "";
+  const leftMark = tw.applied
+    ? `<span class="tweak-done-mark" title="${t("chip_applied")}">✓</span>`
+    : `<input type="checkbox" class="tweak-chk" data-id="${tw.id}" ${checked} />`;
   const stateChip = tw.applied
-    ? `<span class="chip ok">${t("chip_applied")}</span>`
+    ? `<span class="chip ok">${t("chip_applied")}</span><button type="button" class="btn subtle sm btn-revert-tweak" data-id="${tw.id}" data-name="${escapeHtml(tw.name)}">${t("btn_revert")}</button>`
     : tw.est_ram_mb > 0
       ? `<span class="chip tabular">-${tw.est_ram_mb} MB</span>`
       : `<span class="chip">${escapeHtml(tw.category)}</span>`;
@@ -145,11 +145,12 @@ function renderTweakRow(raw: TweakStatus, selected: Set<string>): string {
     : tw.requires_reboot
       ? `<span class="chip">${t("chip_reboot")}</span>`
       : `<span class="chip ok">${t("chip_instant")}</span>`;
+  const rowCls = tw.applied ? "tweak-row applied" : "tweak-row";
 
   return `
-    <label class="tweak-row" title="${escapeHtml(tw.limitation)}">
+    <label class="${rowCls}" title="${escapeHtml(tw.limitation)}">
       <div class="tweak-left">
-        <input type="checkbox" class="tweak-chk" data-id="${tw.id}" ${checked} />
+        ${leftMark}
         <div>
           <div class="tweak-title">${escapeHtml(tw.name)}</div>
           <div class="tweak-sub">${escapeHtml(tw.description)}</div>
@@ -166,10 +167,14 @@ export function renderTweaks(
   selected: Set<string>,
   catFilter = "ALL"
 ): void {
-  const est = tweaks
-    .filter((tw) => selected.has(tw.id) && !tw.applied)
-    .reduce((sum, tw) => sum + tw.est_ram_mb, 0);
-  $("est-saving").textContent = est > 0 ? `${t("est_prefix")} -${est} MB` : t("est_done");
+  const pendingSel = tweaks.filter((tw) => selected.has(tw.id) && !tw.applied);
+  const est = pendingSel.reduce((sum, tw) => sum + tw.est_ram_mb, 0);
+  $("est-saving").textContent =
+    pendingSel.length === 0
+      ? t("est_done")
+      : est > 0
+        ? `${pendingSel.length} ${t("items_unit")} · ${t("est_prefix")} -${est} MB`
+        : `${pendingSel.length} ${t("items_unit")}`;
 
   const groupsToShow =
     catFilter === "ALL" ? TWEAK_GROUPS : TWEAK_GROUPS.filter((g) => g.key === catFilter);
@@ -178,25 +183,29 @@ export function renderTweaks(
     .map((grp) => {
       const items = tweaks.filter((tw) => classifyTweakGroup(tw) === grp.key);
       if (items.length === 0) return "";
-      const selCount = items.filter((tw) => selected.has(tw.id)).length;
-      const appliedCount = items.filter((tw) => tw.applied).length;
-      const allSelected = selCount === items.length;
+      const unapplied = items.filter((tw) => !tw.applied);
+      const selCount = unapplied.filter((tw) => selected.has(tw.id)).length;
+      const appliedCount = items.length - unapplied.length;
+      const allUnappliedSel = unapplied.length > 0 && selCount === unapplied.length;
       const openAttr =
         catFilter !== "ALL" || grp.key !== "advanced" || selCount > 0 ? "open" : "";
       const title = isEn() ? grp.enTitle : grp.viTitle;
       const sub = isEn() ? grp.enSub : grp.viSub;
-      const btnLabel = allSelected ? t("grp_clear_all") : t("grp_toggle_all");
+      const toggleBtn =
+        unapplied.length > 0
+          ? `<button type="button" class="btn subtle sm btn-grp-toggle" data-group="${grp.key}" data-select="${allUnappliedSel ? "0" : "1"}">${allUnappliedSel ? t("grp_clear_all") : t("grp_toggle_all")}</button>`
+          : "";
 
       return `
         <details class="tweak-group" data-group="${grp.key}" ${openAttr}>
           <summary class="tweak-group-head">
             <div>
-              <div class="tweak-group-title">${escapeHtml(title)} <span class="chip tabular">${selCount}/${items.length}</span></div>
-              <div class="tweak-group-sub">${escapeHtml(sub)}</div>
+              <div class="tweak-group-title">${escapeHtml(title)} <span class="chip tabular">${appliedCount}/${items.length} ${t("chip_applied")}</span></div>
+              <div class="tweak-sub">${escapeHtml(sub)}</div>
             </div>
             <div class="tweak-group-meta">
-              ${appliedCount > 0 ? `<span class="chip ok tabular">${appliedCount} ${t("chip_applied")}</span>` : ""}
-              <button type="button" class="btn subtle sm btn-grp-toggle" data-group="${grp.key}" data-select="${allSelected ? "0" : "1"}">${btnLabel}</button>
+              ${selCount > 0 ? `<span class="chip warn tabular">+${selCount}</span>` : ""}
+              ${toggleBtn}
             </div>
           </summary>
           <div>${items.map((tw) => renderTweakRow(tw, selected)).join("")}</div>
