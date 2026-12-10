@@ -221,3 +221,84 @@ pub struct UpdateCheckResult {
     pub release_notes: String,
     pub repo: String,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SchedulerConfig {
+    pub enabled: bool,
+    pub eco_qos_bg: bool,
+    pub spike_guard: bool,
+    pub ecore_pin_bg: bool,
+    pub auto_boost_heavy: bool,
+    pub whitelist: Vec<String>,
+    pub boost_apps: Vec<String>,
+    #[serde(default)]
+    pub throttled_count: u32,
+    #[serde(default)]
+    pub spikes_caught: u32,
+    #[serde(default)]
+    pub active_boost_app: Option<String>,
+    #[serde(default)]
+    pub hybrid_cpu_detected: bool,
+    #[serde(default)]
+    pub e_core_count: u32,
+}
+
+impl SchedulerConfig {
+    pub fn default_whitelist() -> Vec<String> {
+        vec![
+            "spotify",
+            "discord",
+            "obs64",
+            "zoom",
+            "ms-teams",
+            "idman",
+            "qbittorrent",
+            "vlc",
+            "foobar2000",
+        ]
+        .into_iter()
+        .map(String::from)
+        .collect()
+    }
+
+    pub fn default_boost_apps() -> Vec<String> {
+        vec![
+            "valorant-win64-shipping",
+            "cs2",
+            "league of legends",
+            "genshinimpact",
+            "dota2",
+            "gta5",
+            "robloxplayerbeta",
+            "adobe premiere pro",
+            "afterfx",
+            "photoshop",
+            "blender",
+            "resolve",
+            "studio64",
+            "capcut",
+        ]
+        .into_iter()
+        .map(String::from)
+        .collect()
+    }
+}
+
+impl Default for SchedulerConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            eco_qos_bg: true,
+            spike_guard: true,
+            ecore_pin_bg: true,
+            auto_boost_heavy: true,
+            whitelist: Self::default_whitelist(),
+            boost_apps: Self::default_boost_apps(),
+            throttled_count: 0,
+            spikes_caught: 0,
+            active_boost_app: None,
+            hybrid_cpu_detected: false,
+            e_core_count: 0,
+        }
+    }
+}

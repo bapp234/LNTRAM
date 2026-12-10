@@ -10,6 +10,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
 use crate::models::GuardConfig;
+use crate::scheduler::SchedulerState;
 use crate::{ram_trim, tray_icon};
 
 const TRAY_ID: &str = "lntram-tray";
@@ -138,7 +139,11 @@ pub fn update_tray_language(app: &AppHandle, lang: &str) {
     }
 }
 
-pub fn setup_tray(app: &AppHandle, state: Arc<GuardState>) -> tauri::Result<()> {
+pub fn setup_tray(
+    app: &AppHandle,
+    state: Arc<GuardState>,
+    sched: Arc<SchedulerState>,
+) -> tauri::Result<()> {
     let menu = build_tray_menu(app, false)?;
 
     let mut sys = System::new();
@@ -155,6 +160,7 @@ pub fn setup_tray(app: &AppHandle, state: Arc<GuardState>) -> tauri::Result<()> 
     );
 
     let st_menu = state.clone();
+    let sched_menu = sched.clone();
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(init_icon)
         .tooltip(init_tip)
@@ -177,6 +183,8 @@ pub fn setup_tray(app: &AppHandle, state: Arc<GuardState>) -> tauri::Result<()> 
             }
             "quit" => {
                 st_menu.force_exit.store(true, Ordering::SeqCst);
+                sched_menu.stop_flag.store(true, Ordering::SeqCst);
+                sched_menu.restore_all_now();
                 remove_tray(app_handle);
                 app_handle.exit(0);
             }

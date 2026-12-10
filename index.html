@@ -14,13 +14,14 @@
         <nav class="tabs" role="tablist">
           <button class="tab active" data-tab="overview" data-i18n="tab_overview">Tổng quan</button>
           <button class="tab" data-tab="optimizer" data-i18n="tab_optimizer">Tối ưu</button>
+          <button class="tab" data-tab="scheduler" data-i18n="tab_scheduler">CPU &amp; Game</button>
           <button class="tab" data-tab="services" data-i18n="tab_services">App khởi động</button>
           <button class="tab" data-tab="cleaner" data-i18n="tab_cleaner">Dọn ổ đĩa</button>
           <button class="tab" data-tab="backup" data-i18n="tab_backup">Khôi phục</button>
         </nav>
       </div>
       <div class="header-right">
-        <span id="app-ver" class="status-tag tabular">v0.2.2</span>
+        <span id="app-ver" class="status-tag tabular">v0.3.0</span>
         <span id="admin-state" class="status-tag" data-i18n="checking">Đang kiểm tra</span>
         <button id="btn-admin" class="btn subtle hidden" data-i18n="btn_admin">Chạy quyền Admin</button>
         <button id="btn-lang" class="btn subtle sm" title="Switch language">EN</button>
@@ -178,6 +179,84 @@
         </div>
       </section>
 
+      <section id="tab-scheduler" class="view">
+        <div class="ram-panel">
+          <div class="sched-head-row">
+            <label class="guard-toggle">
+              <input id="sched-enabled" type="checkbox" />
+              <span data-i18n="sched_master">Smart CPU Scheduler (Tự động ưu tiên cửa sổ đang dùng, ~0% CPU)</span>
+            </label>
+            <span id="sched-state-badge" class="chip" data-i18n="state_off">Đã tắt</span>
+          </div>
+          <div class="sched-kpi-grid">
+            <div class="backup-box"><div class="muted-label" data-i18n="sched_k_bg">App nền đang kiểm soát</div><div id="sched-throttled" class="sched-val tabular">0</div></div>
+            <div class="backup-box"><div class="muted-label" data-i18n="sched_k_spike">Chặn giật CPU (ProBalance)</div><div id="sched-spikes" class="sched-val tabular">0</div></div>
+            <div class="backup-box"><div class="muted-label" data-i18n="sched_k_hybrid">CPU Hybrid (P+E Core)</div><div id="sched-hybrid" class="sched-val tabular">--</div></div>
+            <div class="backup-box"><div class="muted-label" data-i18n="sched_k_boost">Auto Game / Heavy Mode</div><div id="sched-boost-stat" class="sched-val">--</div></div>
+          </div>
+        </div>
+
+        <div class="block">
+          <div class="block-head" data-i18n="sched_engines">Các cơ chế thời gian thực (tự trả về gốc khi tắt app)</div>
+          <label class="tweak-row">
+            <div class="tweak-left">
+              <input id="sched-eco-qos" type="checkbox" checked />
+              <div>
+                <div class="tweak-title" data-i18n="sched_eco_t">Auto-EcoQoS + I/O Very Low cho app nền</div>
+                <div class="tweak-sub" data-i18n="sched_eco_d">Hạ ưu tiên CPU &amp; SSD của app nền để cửa sổ đang dùng luôn mượt; tự bảo vệ dwm.exe và âm thanh audiodg.exe.</div>
+              </div>
+            </div>
+          </label>
+          <label class="tweak-row">
+            <div class="tweak-left">
+              <input id="sched-spike" type="checkbox" checked />
+              <div>
+                <div class="tweak-title" data-i18n="sched_spike_t">CPU Spike Guard (ProBalance mini)</div>
+                <div class="tweak-sub" data-i18n="sched_spike_d">Tự hạ ưu tiên 10 giây nếu có tiến trình nền vọt trên 25% CPU liên tục 2 giây — chống đơ chuột và rè tiếng.</div>
+              </div>
+            </div>
+          </label>
+          <label id="sched-ecore-row" class="tweak-row">
+            <div class="tweak-left">
+              <input id="sched-ecore" type="checkbox" checked />
+              <div>
+                <div class="tweak-title" data-i18n="sched_ecore_t">Ghim app nền sang E-Core (CPU Hybrid Gen 12+)</div>
+                <div class="tweak-sub" data-i18n="sched_ecore_d">Đẩy tiến trình nền sang nhân tiết kiệm E-Core, giữ sạch nhân mạnh P-Core cho app chính.</div>
+              </div>
+            </div>
+          </label>
+          <label class="tweak-row">
+            <div class="tweak-left">
+              <input id="sched-boost-on" type="checkbox" checked />
+              <div>
+                <div class="tweak-title" data-i18n="sched_boost_t">Auto Game / Heavy App Mode</div>
+                <div class="tweak-sub" data-i18n="sched_boost_d">Tự chuyển sang chế độ Hiệu năng + xả nhẹ RAM 1 lần khi mở game/app nặng; đóng app tự trả về chế độ cũ.</div>
+              </div>
+            </div>
+          </label>
+        </div>
+
+        <div class="block">
+          <div class="block-head">
+            <span data-i18n="sched_lists_head">Danh sách tùy chỉnh (nhập tên tiến trình cách nhau bằng dấu phẩy)</span>
+            <div class="toolbar-right">
+              <button id="btn-sched-reset" class="btn subtle sm" data-i18n="sched_reset">Mặc định</button>
+              <button id="btn-sched-save" class="btn primary sm" data-i18n="sched_save">Lưu danh sách</button>
+            </div>
+          </div>
+          <div class="sched-lists-body">
+            <label class="sched-list-field">
+              <span class="muted-label" data-i18n="sched_wl_lbl">Whitelist miễn trừ (nhạc, call, quay màn hình, tải file — không bị giảm ưu tiên)</span>
+              <textarea id="sched-whitelist" class="txt-area" rows="2"></textarea>
+            </label>
+            <label class="sched-list-field">
+              <span class="muted-label" data-i18n="sched_ba_lbl">Game &amp; App nặng kích hoạt Auto Boost</span>
+              <textarea id="sched-boost-apps" class="txt-area" rows="2"></textarea>
+            </label>
+          </div>
+        </div>
+      </section>
+
       <section id="tab-services" class="view">
         <div class="block">
           <div class="block-head">
@@ -257,7 +336,7 @@
         <div class="block">
           <div class="block-head">
             <span data-i18n="upd_head">Cập nhật phần mềm</span>
-            <span id="update-ver-tag" class="muted-label tabular">v0.2.2</span>
+            <span id="update-ver-tag" class="muted-label tabular">v0.3.0</span>
           </div>
           <div class="backup-body">
             <div class="update-row">

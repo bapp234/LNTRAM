@@ -2,6 +2,8 @@ mod cleaner;
 mod guard;
 mod models;
 mod ram_trim;
+mod scheduler;
+mod scheduler_win;
 mod snapshot;
 mod telemetry;
 mod tray_icon;
@@ -13,9 +15,10 @@ use std::sync::Arc;
 
 use guard::GuardState;
 use models::{
-    ApplyResult, BackupInfo, CleanRunResult, CleanSummary, GuardConfig, StartupAndServices,
-    SystemSnapshot, TrimResult, TweakStatus, UpdateCheckResult,
+    ApplyResult, BackupInfo, CleanRunResult, CleanSummary, GuardConfig, SchedulerConfig,
+    StartupAndServices, SystemSnapshot, TrimResult, TweakStatus, UpdateCheckResult,
 };
+use scheduler::SchedulerState;
 use tauri::{Manager, RunEvent, State};
 
 #[tauri::command]
@@ -111,6 +114,27 @@ fn set_guard_config(
 }
 
 #[tauri::command]
+fn get_scheduler_config(state: State<'_, Arc<SchedulerState>>) -> SchedulerConfig {
+    state.get_config()
+}
+
+#[tauri::command]
+fn set_scheduler_config(
+    state: State<'_, Arc<SchedulerState>>,
+    config: SchedulerConfig,
+) -> Result<SchedulerConfig, String> {
+    state.update_config(config)
+}
+
+#[tauri::command]
+fn reset_scheduler_defaults(state: State<'_, Arc<SchedulerState>>) -> Result<SchedulerConfig, String> {
+    let mut cfg = state.get_config();
+    cfg.whitelist = SchedulerConfig::default_whitelist();
+    cfg.boost_apps = SchedulerConfig::default_boost_apps();
+    state.update_config(cfg)
+}
+
+#[tauri::command]
 async fn scan_junk() -> Result<CleanSummary, String> {
     tauri::async_runtime::spawn_blocking(cleaner::scan_junk)
         .await
@@ -135,12 +159,15 @@ async fn check_github_update() -> Result<UpdateCheckResult, String> {
 async fn install_github_update(
     app: tauri::AppHandle,
     state: State<'_, Arc<GuardState>>,
+    sched: State<'_, Arc<SchedulerState>>,
     download_url: String,
 ) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || updater::download_and_apply_update(&download_url))
         .await
         .map_err(|e| e.to_string())??;
     state.force_exit.store(true, Ordering::SeqCst);
+    sched.stop_flag.store(true, Ordering::SeqCst);
+    sched.restore_all_now();
     guard::remove_tray(&app);
     app.exit(0);
     Ok(())
@@ -199,18 +226,24 @@ fn relaunch_as_admin(app: tauri::AppHandle, state: State<'_, Arc<GuardState>>) -
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let guard_state = GuardState::new();
+    let sched_state = SchedulerState::new();
     let tray_state = guard_state.clone();
+    let tray_sched = sched_state.clone();
     let bg_state = guard_state.clone();
+    let bg_sched = sched_state.clone();
     let exit_state = guard_state.clone();
+    let exit_sched = sched_state.clone();
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             guard::show_or_recreate_main_window(app);
         }))
         .manage(guard_state)
+        .manage(sched_state)
         .setup(move |app| {
-            guard::setup_tray(app.handle(), tray_state)?;
+            guard::setup_tray(app.handle(), tray_state, tray_sched)?;
             guard::spawn_guard_thread(app.handle().clone(), bg_state);
+            scheduler::spawn_scheduler_thread(bg_sched);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -226,6 +259,9 @@ pub fn run() {
             trim_ram,
             get_guard_config,
             set_guard_config,
+            get_scheduler_config,
+            set_scheduler_config,
+            reset_scheduler_defaults,
             scan_junk,
             run_clean,
             check_github_update,
@@ -242,10 +278,13 @@ pub fn run() {
 
     app.run(move |app_handle, event| {
         if let RunEvent::ExitRequested { api, .. } = event {
-            // Hybrid Tray: when Auto-Guard is ON, WebView2 is destroyed on close while pure Rust stays (~6 MB)
-            if exit_state.is_enabled() && !exit_state.force_exit.load(Ordering::SeqCst) {
+            // Hybrid Tray: keep pure-Rust core (~6 MB) when Auto-Guard OR CPU Scheduler is active
+            let keep_bg = exit_state.is_enabled() || exit_sched.is_enabled();
+            if keep_bg && !exit_state.force_exit.load(Ordering::SeqCst) {
                 api.prevent_exit();
             } else {
+                exit_sched.stop_flag.store(true, Ordering::SeqCst);
+                exit_sched.restore_all_now();
                 guard::remove_tray(app_handle);
             }
         }

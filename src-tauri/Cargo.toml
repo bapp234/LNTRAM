@@ -1,6 +1,6 @@
 [package]
 name = "lntram"
-version = "0.2.2"
+version = "0.3.0"
 description = "LNTRAM — Windows 10/11 Apply-Once & Hybrid Auto-Guard Optimizer"
 edition = "2021"
 

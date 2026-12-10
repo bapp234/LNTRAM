@@ -137,3 +137,18 @@ export interface UpdateCheckResult {
   release_notes: string;
   repo: string;
 }
+
+export interface SchedulerConfig {
+  enabled: boolean;
+  eco_qos_bg: boolean;
+  spike_guard: boolean;
+  ecore_pin_bg: boolean;
+  auto_boost_heavy: boolean;
+  whitelist: string[];
+  boost_apps: string[];
+  throttled_count: number;
+  spikes_caught: number;
+  active_boost_app: string | null;
+  hybrid_cpu_detected: boolean;
+  e_core_count: number;
+}
