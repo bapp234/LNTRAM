@@ -1,0 +1,207 @@
+mod cleaner;
+mod guard;
+mod models;
+mod ram_trim;
+mod snapshot;
+mod telemetry;
+mod tweaks;
+mod updater;
+
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+
+use guard::GuardState;
+use models::{
+    ApplyResult, BackupInfo, CleanRunResult, CleanSummary, GuardConfig, StartupAndServices,
+    SystemSnapshot, TrimResult, TweakStatus, UpdateCheckResult,
+};
+use tauri::{Manager, RunEvent, State};
+
+#[tauri::command]
+async fn get_system_snapshot() -> Result<SystemSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(telemetry::build_system_snapshot)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn list_tweaks() -> Result<Vec<TweakStatus>, String> {
+    tauri::async_runtime::spawn_blocking(tweaks::list_tweaks)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn apply_tweaks(app: tauri::AppHandle, ids: Vec<String>) -> Result<ApplyResult, String> {
+    tauri::async_runtime::spawn_blocking(move || tweaks::apply_tweaks(&app, ids))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn restore_backup(app: tauri::AppHandle) -> Result<ApplyResult, String> {
+    tauri::async_runtime::spawn_blocking(move || tweaks::restore_backup(&app))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn get_backup_info() -> Result<BackupInfo, String> {
+    tauri::async_runtime::spawn_blocking(snapshot::get_backup_info)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn list_startup_and_services() -> Result<StartupAndServices, String> {
+    tauri::async_runtime::spawn_blocking(|| StartupAndServices {
+        startups: tweaks::svc_ops::list_startup_items(),
+        services: tweaks::svc_ops::list_tracked_services(),
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn remove_startup_item(location: String, name: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || tweaks::svc_ops::remove_startup_item(&location, &name))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn toggle_single_service(name: String, mode: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || tweaks::toggle_single_service(&name, &mode))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn trim_ram(mode: String) -> Result<TrimResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if mode == "deep" {
+            ram_trim::trim_deep_rammap()
+        } else {
+            ram_trim::trim_light()
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_guard_config(state: State<'_, Arc<GuardState>>) -> GuardConfig {
+    state.get_config()
+}
+
+#[tauri::command]
+fn set_guard_config(
+    state: State<'_, Arc<GuardState>>,
+    config: GuardConfig,
+) -> Result<GuardConfig, String> {
+    state.update_config(config)
+}
+
+#[tauri::command]
+async fn scan_junk() -> Result<CleanSummary, String> {
+    tauri::async_runtime::spawn_blocking(cleaner::scan_junk)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn run_clean(ids: Vec<String>) -> Result<CleanRunResult, String> {
+    tauri::async_runtime::spawn_blocking(move || cleaner::run_clean(ids))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn check_github_update() -> Result<UpdateCheckResult, String> {
+    tauri::async_runtime::spawn_blocking(updater::check_github_update)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn install_github_update(
+    app: tauri::AppHandle,
+    state: State<'_, Arc<GuardState>>,
+    download_url: String,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || updater::download_and_apply_update(&download_url))
+        .await
+        .map_err(|e| e.to_string())??;
+    state.force_exit.store(true, Ordering::SeqCst);
+    app.exit(0);
+    Ok(())
+}
+
+#[tauri::command]
+fn open_taskbar_settings() -> Result<(), String> {
+    std::process::Command::new("cmd")
+        .args(["/C", "start", "", "ms-settings:taskbar"])
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Không mở được Settings: {e}"))
+}
+
+#[tauri::command]
+fn relaunch_as_admin(app: tauri::AppHandle, state: State<'_, Arc<GuardState>>) -> Result<(), String> {
+    tweaks::reg_ops::relaunch_as_admin()?;
+    if cfg!(debug_assertions) {
+        if let Some(win) = app.get_webview_window("main") {
+            let _ = win.hide();
+        }
+    } else {
+        state.force_exit.store(true, Ordering::SeqCst);
+        app.exit(0);
+    }
+    Ok(())
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let guard_state = GuardState::new();
+    let tray_state = guard_state.clone();
+    let bg_state = guard_state.clone();
+    let exit_state = guard_state.clone();
+
+    let app = tauri::Builder::default()
+        .manage(guard_state)
+        .setup(move |app| {
+            guard::setup_tray(app.handle(), tray_state)?;
+            guard::spawn_guard_thread(bg_state);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_system_snapshot,
+            list_tweaks,
+            apply_tweaks,
+            restore_backup,
+            get_backup_info,
+            list_startup_and_services,
+            remove_startup_item,
+            toggle_single_service,
+            trim_ram,
+            get_guard_config,
+            set_guard_config,
+            scan_junk,
+            run_clean,
+            check_github_update,
+            install_github_update,
+            open_taskbar_settings,
+            relaunch_as_admin
+        ])
+        .build(tauri::generate_context!())
+        .expect("failed to build LNTRAM application");
+
+    app.run(move |_app_handle, event| {
+        if let RunEvent::ExitRequested { api, .. } = event {
+            // Hybrid Tray: when Auto-Guard is ON, WebView2 is destroyed on close while pure Rust stays (~6 MB)
+            if exit_state.is_enabled() && !exit_state.force_exit.load(Ordering::SeqCst) {
+                api.prevent_exit();
+            }
+        }
+    });
+}

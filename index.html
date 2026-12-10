@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LNTRAM</title>
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="header">
+      <div class="header-left">
+        <span class="app-mark">LNTRAM</span>
+        <nav class="tabs" role="tablist">
+          <button class="tab active" data-tab="overview">Tổng quan</button>
+          <button class="tab" data-tab="optimizer">Tối ưu</button>
+          <button class="tab" data-tab="services">App khởi động</button>
+          <button class="tab" data-tab="cleaner">Dọn ổ đĩa</button>
+          <button class="tab" data-tab="backup">Khôi phục</button>
+        </nav>
+      </div>
+      <div class="header-right">
+        <span id="app-ver" class="status-tag tabular">v0.1.0</span>
+        <span id="admin-state" class="status-tag">Đang kiểm tra</span>
+        <button id="btn-admin" class="btn subtle hidden">Chạy quyền Admin</button>
+        <button id="btn-refresh" class="btn">Làm mới</button>
+      </div>
+    </header>
+
+    <div id="progress-wrap" class="progress-wrap hidden">
+      <div class="progress-track">
+        <div id="progress-fill" class="progress-fill indeterminate"></div>
+      </div>
+      <div id="progress-text" class="progress-text">Đang xử lý...</div>
+    </div>
+
+    <div id="notice" class="notice hidden"></div>
+
+    <main class="main">
+      <section id="tab-overview" class="view active">
+        <div class="ram-panel">
+          <div class="ram-row">
+            <div>
+              <div class="muted-label">Bộ nhớ đang dùng</div>
+              <div id="kpi-ram" class="ram-figure tabular">-- / -- GB</div>
+            </div>
+            <div class="ram-actions">
+              <div class="ram-right">
+                <div id="kpi-ram-pct" class="ram-pct tabular">--%</div>
+                <div id="kpi-ram-free" class="muted-label tabular">Trống -- GB</div>
+              </div>
+              <button id="btn-trim-light" class="btn">Giải phóng nhẹ</button>
+              <button id="btn-trim-deep" class="btn primary">Xả sâu (RAMMap)</button>
+            </div>
+          </div>
+          <div class="meter-track">
+            <div id="ram-bar-fill" class="meter-fill" style="width: 0%"></div>
+            <div id="ram-bar-target" class="meter-mark" title="Mốc 3.0 GB sau khởi động"></div>
+          </div>
+          <div class="guard-bar">
+            <label class="guard-toggle">
+              <input id="guard-enabled" type="checkbox" />
+              <span>Auto-Guard (Khay hệ thống, tắt WebView2 ~6 MB)</span>
+            </label>
+            <div class="guard-controls">
+              <label class="guard-field">
+                <span>Ngưỡng</span>
+                <select id="guard-threshold" class="sel">
+                  <option value="70">70%</option>
+                  <option value="75">75%</option>
+                  <option value="80">80%</option>
+                  <option value="85" selected>85%</option>
+                  <option value="90">90%</option>
+                </select>
+              </label>
+              <label class="guard-field">
+                <span>Lặp</span>
+                <select id="guard-cooldown" class="sel">
+                  <option value="3">3 phút</option>
+                  <option value="5" selected>5 phút</option>
+                  <option value="10">10 phút</option>
+                  <option value="15">15 phút</option>
+                </select>
+              </label>
+              <label class="guard-field">
+                <span>Mức</span>
+                <select id="guard-mode" class="sel">
+                  <option value="light" selected>Nhẹ</option>
+                  <option value="deep">Xả sâu</option>
+                </select>
+              </label>
+              <span id="guard-stat" class="muted-label tabular">Đang tắt (0 MB nền)</span>
+            </div>
+          </div>
+          <div class="hw-strip">
+            <div class="hw-item"><span class="hw-k">Hệ điều hành</span><span id="hw-os" class="hw-v">--</span></div>
+            <div class="hw-item"><span class="hw-k">Ổ đĩa C:</span><span id="hw-disk" class="hw-v tabular">--</span></div>
+            <div class="hw-item"><span class="hw-k">HVCI</span><span id="hw-vbs" class="hw-v">--</span></div>
+            <div class="hw-item"><span class="hw-k">SysMain</span><span id="hw-sysmain" class="hw-v">--</span></div>
+          </div>
+        </div>
+
+        <div id="alerts-section" class="block hidden">
+          <div class="block-head">Lưu ý phần cứng</div>
+          <ul id="alerts-list" class="alert-list"></ul>
+        </div>
+
+        <div class="block">
+          <div class="block-head">
+            <span>Ứng dụng dùng nhiều RAM</span>
+            <span id="proc-count" class="muted-label tabular">-- tiến trình</span>
+          </div>
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Ứng dụng</th>
+                <th class="num">Tiến trình</th>
+                <th class="num">Bộ nhớ</th>
+              </tr>
+            </thead>
+            <tbody id="proc-tbody">
+              <tr><td colspan="3" class="skeleton-cell"><div class="skel"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-optimizer" class="view">
+        <div class="toolbar">
+          <div class="segmented">
+            <button class="seg-btn" data-profile="safe">An toàn</button>
+            <button class="seg-btn" data-profile="multitask_8gb">Đa nhiệm 4–8GB</button>
+            <button class="seg-btn" data-profile="full_3gb">Tối đa (≤ 3GB)</button>
+          </div>
+          <div class="toolbar-right">
+            <button id="btn-widgets" class="btn subtle">Tắt Widgets</button>
+            <span id="est-saving" class="saving-text tabular">0 MB</span>
+            <button id="btn-apply" class="btn primary">Áp dụng</button>
+          </div>
+        </div>
+
+        <div id="tweaks-list" class="list-box">
+          <div class="skeleton-cell"><div class="skel"></div></div>
+        </div>
+      </section>
+
+      <section id="tab-services" class="view">
+        <div class="block">
+          <div class="block-head">
+            <span>Tự khởi động cùng Windows</span>
+            <span id="startup-count" class="muted-label tabular">0 mục</span>
+          </div>
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Tên</th>
+                <th>Nhánh</th>
+                <th>Đường dẫn</th>
+                <th class="num"></th>
+              </tr>
+            </thead>
+            <tbody id="startup-tbody">
+              <tr><td colspan="4" class="skeleton-cell"><div class="skel"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="block">
+          <div class="block-head">Dịch vụ nền &amp; OEM (bật/tắt lẻ)</div>
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Dịch vụ</th>
+                <th>Trạng thái</th>
+                <th>Khởi động</th>
+                <th>Vai trò</th>
+                <th class="num"></th>
+              </tr>
+            </thead>
+            <tbody id="services-tbody">
+              <tr><td colspan="5" class="skeleton-cell"><div class="skel"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-cleaner" class="view">
+        <div class="toolbar">
+          <div id="drive-filter" class="segmented">
+            <button class="seg-btn active" data-drive="ALL">Tất cả ổ</button>
+          </div>
+          <div class="toolbar-right">
+            <span id="clean-total" class="saving-text tabular">Chưa quét</span>
+            <button id="btn-scan-junk" class="btn">Quét rác</button>
+            <button id="btn-run-clean" class="btn primary">Dọn mục đã chọn</button>
+          </div>
+        </div>
+        <div id="drives-strip" class="drives-strip hidden"></div>
+        <div class="block">
+          <table class="table">
+            <thead>
+              <tr>
+                <th style="width:36px"></th>
+                <th>Hạng mục rác</th>
+                <th>Ổ đĩa</th>
+                <th class="num">Số file</th>
+                <th class="num">Dung lượng</th>
+              </tr>
+            </thead>
+            <tbody id="clean-tbody">
+              <tr><td colspan="5" class="empty-row">Bấm "Quét rác" để kiểm tra toàn bộ các ổ đĩa.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-backup" class="view">
+        <div id="backup-card" class="block">
+          <div class="skeleton-cell"><div class="skel"></div></div>
+        </div>
+        <div class="block">
+          <div class="block-head">
+            <span>Cập nhật phần mềm</span>
+            <span id="update-ver-tag" class="muted-label tabular">v0.1.0</span>
+          </div>
+          <div class="backup-body">
+            <div class="update-row">
+              <div id="update-result" class="muted-label">Tự động kiểm tra và tải bản mới từ GitHub Releases.</div>
+              <button id="btn-check-update" class="btn primary">Update</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

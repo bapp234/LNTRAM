@@ -1,0 +1,132 @@
+export interface ProcessMemInfo {
+  name: string;
+  count: number;
+  memory_mb: number;
+}
+
+export interface HardwareProfile {
+  os_name: string;
+  cpu_name: string;
+  ram_slots: number;
+  disk_type: string;
+  c_free_gb: number;
+  c_total_gb: number;
+  vbs_running: boolean;
+  sysmain_running: boolean;
+}
+
+export interface SystemSnapshot {
+  ram_used_mb: number;
+  ram_total_mb: number;
+  ram_used_pct: number;
+  total_processes: number;
+  is_admin: boolean;
+  app_version: string;
+  hardware: HardwareProfile;
+  top_processes: ProcessMemInfo[];
+  alerts: string[];
+}
+
+export interface TweakStatus {
+  id: string;
+  name: string;
+  category: string;
+  profile: string;
+  risk: string;
+  est_ram_mb: number;
+  applied: boolean;
+  requires_admin: boolean;
+  requires_reboot: boolean;
+  description: string;
+  limitation: string;
+}
+
+export interface ApplyResult {
+  applied_ids: string[];
+  failed: string[];
+  reboot_required: boolean;
+  snapshot_path: string;
+}
+
+export interface BackupInfo {
+  exists: boolean;
+  path: string;
+  created_at_unix: number;
+  ram_used_mb_before: number;
+  tweak_count: number;
+  reg_count: number;
+  service_count: number;
+}
+
+export interface StartupItem {
+  name: string;
+  command: string;
+  location: string;
+}
+
+export interface ServiceItem {
+  name: string;
+  status: string;
+  start_type: string;
+  note: string;
+  can_toggle: boolean;
+}
+
+export interface StartupAndServices {
+  startups: StartupItem[];
+  services: ServiceItem[];
+}
+
+export interface DriveSpaceInfo {
+  letter: string;
+  free_gb: number;
+  total_gb: number;
+}
+
+export interface CleanTargetInfo {
+  id: string;
+  drive: string;
+  label: string;
+  path: string;
+  note: string;
+  default_checked: boolean;
+  files: number;
+  size_mb: number;
+}
+
+export interface CleanSummary {
+  drives: DriveSpaceInfo[];
+  targets: CleanTargetInfo[];
+  total_mb: number;
+}
+
+export interface CleanRunResult {
+  freed_mb: number;
+  deleted_files: number;
+  skipped_locked: number;
+}
+
+export interface TrimResult {
+  mode: string;
+  trimmed_count: number;
+  freed_mb: number;
+  ram_after_mb: number;
+}
+
+export interface GuardConfig {
+  enabled: boolean;
+  threshold_pct: number;
+  cooldown_mins: number;
+  mode: string;
+  auto_runs: number;
+  last_auto_freed_mb: number;
+}
+
+export interface UpdateCheckResult {
+  current_version: string;
+  latest_version: string;
+  has_update: boolean;
+  download_url: string | null;
+  release_notes: string;
+  repo: string;
+}
