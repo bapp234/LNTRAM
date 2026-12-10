@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 290" width="1200" height="290" role="img" aria-label="LNTRAM 4-Engine Performance Architecture">
+  <rect width="1200" height="290" rx="16" fill="#0F1218"/>
+  <rect x="1" y="1" width="1198" height="288" rx="15" fill="none" stroke="#242B38" stroke-width="1.5"/>
+
+  <text x="36" y="42" font-family="'Segoe UI', sans-serif" font-size="18" font-weight="700" fill="#F8FAFC">4 Native Rust Performance Engines in One ~8 MB Portable Binary</text>
+  <text x="36" y="64" font-family="'Segoe UI', sans-serif" font-size="13" fill="#94A3B8">Hardware-aware across 4 GB – 64 GB RAM · Intel/AMD iGPU &amp; dGPU · Hybrid P+E Core CPUs · 100% Reversible</text>
+
+  <!-- Card 1: RAM Auto-Guard -->
+  <g transform="translate(36, 86)">
+    <rect width="268" height="174" rx="12" fill="#161B24" stroke="#273142"/>
+    <rect x="0" y="0" width="268" height="4" rx="2" fill="#3B82F6"/>
+    <text x="18" y="34" font-family="'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#60A5FA">1. RAM Auto-Guard</text>
+    <text x="18" y="60" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• Zero-freeze foreground protection</text>
+    <text x="18" y="83" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• By RAM % (0–100) or Timer (30s–60m)</text>
+    <text x="18" y="106" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• Fast panic bypass at ≥ 88% RAM</text>
+    <text x="18" y="129" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• Manual RAMMap-class Deep Purge</text>
+    <text x="18" y="155" font-family="'Consolas', monospace" font-size="11.5" fill="#64748B">Live color-coded % Tray (~6 MB)</text>
+  </g>
+
+  <!-- Card 2: Smart CPU Scheduler -->
+  <g transform="translate(322, 86)">
+    <rect width="268" height="174" rx="12" fill="#161B24" stroke="#273142"/>
+    <rect x="0" y="0" width="268" height="4" rx="2" fill="#22C55E"/>
+    <text x="18" y="34" font-family="'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#4ADE80">2. Smart CPU Scheduler</text>
+    <text x="18" y="60" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• Auto-EcoQoS + I/O Very Low (bg)</text>
+    <text x="18" y="83" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• ProBalance CPU Spike Guard (&gt;25%)</text>
+    <text x="18" y="106" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• Hybrid Gen 12+ E-Core Affinity</text>
+    <text x="18" y="129" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• Auto Game / Heavy App Boost Mode</text>
+    <text x="18" y="155" font-family="'Consolas', monospace" font-size="11.5" fill="#64748B">Protects dwm.exe &amp; audiodg.exe</text>
+  </g>
+
+  <!-- Card 3: Smart Freeze -->
+  <g transform="translate(608, 86)">
+    <rect width="268" height="174" rx="12" fill="#161B24" stroke="#273142"/>
+    <rect x="0" y="0" width="268" height="4" rx="2" fill="#06B6D4"/>
+    <text x="18" y="34" font-family="'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#22D3EE">3. Smart Freeze Engine</text>
+    <text x="18" y="60" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• NtSuspendProcess + WS RAM Lock</text>
+    <text x="18" y="83" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• 0% CPU · 0% Disk while frozen</text>
+    <text x="18" y="106" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• &lt; 1ms click-to-resume on focus</text>
+    <text x="18" y="129" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• Auto-idle (1–60m) or manual freeze</text>
+    <text x="18" y="155" font-family="'Consolas', monospace" font-size="11.5" fill="#64748B">3-layer auto-resume + panic hook</text>
+  </g>
+
+  <!-- Card 4: iGPU, Disk & Network -->
+  <g transform="translate(894, 86)">
+    <rect width="270" height="174" rx="12" fill="#161B24" stroke="#273142"/>
+    <rect x="0" y="0" width="270" height="4" rx="2" fill="#F59E0B"/>
+    <text x="18" y="34" font-family="'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#FBBF24">4. iGPU, Disk &amp; DNS</text>
+    <text x="18" y="60" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• DWM Lean, MPO, HAGS &amp; Dual-GPU</text>
+    <text x="18" y="83" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• CPU Boost + EPP (iGPU / Cool Mode)</text>
+    <text x="18" y="106" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• Shader Cache + SSD TRIM + WinSxS</text>
+    <text x="18" y="129" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#CBD5E1">• 1-Click DNS (1.1.1.1) + TCPNoDelay</text>
+    <text x="18" y="155" font-family="'Consolas', monospace" font-size="11.5" fill="#64748B">1-click per-tweak &amp; full Restore</text>
+  </g>
+</svg>
