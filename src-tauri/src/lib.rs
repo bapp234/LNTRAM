@@ -5,6 +5,7 @@ mod freezer;
 mod guard;
 mod models;
 mod net_ops;
+mod proc_actions;
 mod ram_trim;
 mod scheduler;
 mod scheduler_win;
@@ -241,6 +242,37 @@ async fn set_autostart(enable: bool) -> Result<bool, String> {
 }
 
 #[tauri::command]
+async fn trim_single_app(name: String) -> Result<f64, String> {
+    tauri::async_runtime::spawn_blocking(move || proc_actions::trim_app_by_name(&name))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn eco_qos_single_app(name: String) -> Result<u32, String> {
+    tauri::async_runtime::spawn_blocking(move || proc_actions::eco_qos_app_by_name(&name))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn apply_scenario_preset(
+    preset: String,
+    guard: State<'_, Arc<GuardState>>,
+    sched: State<'_, Arc<SchedulerState>>,
+    freezer: State<'_, Arc<FreezerState>>,
+) -> Result<String, String> {
+    let g = guard.inner().clone();
+    let s = sched.inner().clone();
+    let f = freezer.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        proc_actions::apply_scenario_preset(&preset, &g, &s, &f)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn scan_junk() -> Result<CleanSummary, String> {
     tauri::async_runtime::spawn_blocking(cleaner::scan_junk)
         .await
@@ -410,6 +442,9 @@ pub fn run() {
             remove_uwp_packages,
             get_autostart,
             set_autostart,
+            trim_single_app,
+            eco_qos_single_app,
+            apply_scenario_preset,
             scan_junk,
             run_clean,
             check_github_update,

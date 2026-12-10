@@ -14,6 +14,7 @@ import { bindFreezeAndNetControls, loadFreezeConfig, loadNetworkStatus } from ".
 import { bindGuardControls, loadGuardConfig } from "./guard_ui";
 import { bindHardwareControls } from "./hw_ui";
 import { applyStaticI18n, getLang, isEn, setLang, t } from "./i18n";
+import { bindPresetBar, bindProcQuickActions } from "./preset_ui";
 import { bindSchedulerControls, loadSchedulerConfig } from "./scheduler_ui";
 import { initTweakControls, loadTweaks } from "./tweak_ui";
 import { bindV05Controls, loadAutostart, populateDiskMapDrives } from "./v05_ui";
@@ -137,6 +138,11 @@ async function loadOverview(): Promise<void> {
   lastSnapshot = snap;
   lastRamMb = snap.ram_used_mb;
   renderOverview(snap);
+  bindProcQuickActions({
+    onNotify: showNotice,
+    onProgress: (active, label = "") => setProgress(active, label),
+    onRefreshOverview: loadOverview,
+  });
   await Promise.all([loadGuardConfig(), loadAutostart()]);
 }
 
@@ -377,6 +383,11 @@ bindFreezeAndNetControls({
 bindV05Controls({
   onNotify: showNotice,
   onProgress: (active, label = "") => setProgress(active, label),
+});
+bindPresetBar({
+  onNotify: showNotice,
+  onProgress: (active, label = "") => setProgress(active, label),
+  onRefreshOverview: loadOverview,
 });
 bindHardwareControls({
   onNotify: showNotice,

@@ -155,6 +155,12 @@ const DICT: Record<Lang, Record<string, string>> = {
     dm_up: "↑ Thư mục cha",
     dm_col_folder: "Thư mục / Tệp lớn nhất (Top 25)",
     dm_empty: 'Bấm "Phân tích ngay" để tìm thư mục chiếm nhiều dung lượng nhất.',
+    preset_label: "Chế độ 1-Click",
+    pre_office: "Văn phòng / Mát máy",
+    pre_multi: "Đa nhiệm",
+    pre_gaming: "Gaming",
+    pre_battery: "Tiết kiệm Pin",
+    col_quick: "Thao tác nhanh",
   },
   en: {
     tab_overview: "Overview",
@@ -304,6 +310,12 @@ const DICT: Record<Lang, Record<string, string>> = {
     dm_up: "↑ Parent Folder",
     dm_col_folder: "Largest Folders / Files (Top 25)",
     dm_empty: 'Click "Analyze Now" to find the heaviest folders on this drive.',
+    preset_label: "1-Click Presets",
+    pre_office: "Office / Cool",
+    pre_multi: "Multitask",
+    pre_gaming: "Gaming",
+    pre_battery: "Battery Saver",
+    col_quick: "Quick Actions",
   },
 };
 

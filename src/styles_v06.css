@@ -1,0 +1,20 @@
+.preset-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.preset-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.preset-btn.active {
+  background: rgba(76, 141, 255, 0.16);
+  border-color: var(--accent);
+  color: #dbeafe;
+  font-weight: 600;
+}
+.proc-acts { display: inline-flex; gap: 5px; justify-content: flex-end; }
+.btn.xs { padding: 2px 7px; font-size: 11.5px; }

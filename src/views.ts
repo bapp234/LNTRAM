@@ -60,16 +60,37 @@ export function renderOverview(data: SystemSnapshot): void {
     $("alerts-list").innerHTML = data.alerts.map((a) => `<li>${escapeHtml(localizeAlert(a))}</li>`).join("");
   }
 
+  const SYS_LOCKED = new Set([
+    "system",
+    "registry",
+    "memory compression",
+    "dwm",
+    "explorer",
+    "svchost",
+    "audiodg",
+    "msmpeng",
+    "lntram",
+    "win-lean",
+  ]);
   $("proc-count").textContent = `${data.total_processes} ${t("procs_unit")}`;
   $("proc-tbody").innerHTML = data.top_processes
-    .map(
-      (p) => `
+    .map((p) => {
+      const locked = SYS_LOCKED.has(p.name.toLowerCase());
+      const acts = locked
+        ? `<span class="muted-label">—</span>`
+        : `<div class="proc-acts">
+            <button type="button" class="btn subtle xs btn-proc-act" data-act="trim" data-name="${escapeHtml(p.name)}" title="${isEn() ? "Trim RAM" : "Xả RAM ứng dụng này"}">${isEn() ? "Trim" : "Xả"}</button>
+            <button type="button" class="btn subtle xs btn-proc-act" data-act="eco" data-name="${escapeHtml(p.name)}" title="EcoQoS + Low I/O">EcoQoS</button>
+            <button type="button" class="btn subtle xs btn-proc-act" data-act="freeze" data-name="${escapeHtml(p.name)}" title="${isEn() ? "Suspend & lock RAM" : "Đóng băng khóa RAM"}">Freeze</button>
+          </div>`;
+      return `
       <tr>
         <td>${escapeHtml(p.name)}</td>
         <td class="num tabular">${p.count}</td>
         <td class="num tabular">${p.memory_mb.toFixed(0)} MB</td>
-      </tr>`
-    )
+        <td class="num">${acts}</td>
+      </tr>`;
+    })
     .join("");
 }
 
