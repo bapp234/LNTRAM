@@ -26,6 +26,9 @@ const DICT: Record<Lang, Record<string, string>> = {
     btn_trim_deep_busy: "Đang xả sâu",
     target_title: "Mốc 3.0 GB sau khởi động",
     guard_label: "Auto-Guard (Khay hệ thống, tắt WebView2 ~6 MB)",
+    guard_trigger: "Kiểu",
+    trig_ram: "Theo mức RAM",
+    trig_timer: "Theo thời gian",
     guard_threshold: "Ngưỡng",
     guard_interval: "Lặp",
     guard_mode: "Mức",
@@ -117,6 +120,9 @@ const DICT: Record<Lang, Record<string, string>> = {
     btn_trim_deep_busy: "Purging",
     target_title: "3.0 GB post-boot target",
     guard_label: "Auto-Guard (System Tray, closes WebView2 ~6 MB)",
+    guard_trigger: "Trigger",
+    trig_ram: "By RAM %",
+    trig_timer: "By Timer",
     guard_threshold: "Threshold",
     guard_interval: "Interval",
     guard_mode: "Mode",
@@ -226,14 +232,6 @@ export function applyStaticI18n(): void {
   });
   const targetMark = document.getElementById("ram-bar-target");
   if (targetMark) targetMark.title = t("target_title");
-
-  document.querySelectorAll<HTMLOptionElement>("#guard-cooldown option").forEach((opt) => {
-    const secs = Number(opt.value);
-    opt.textContent =
-      secs < 60
-        ? `${secs} ${t("sec_unit")}`
-        : `${Math.round(secs / 60)} ${t("min_unit")}`;
-  });
 
   const btnLang = document.getElementById("btn-lang");
   if (btnLang) {

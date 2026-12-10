@@ -38,10 +38,13 @@ impl GuardState {
     }
 
     pub fn update_config(&self, mut cfg: GuardConfig) -> Result<GuardConfig, String> {
-        cfg.threshold_pct = cfg.threshold_pct.clamp(65, 95);
+        cfg.threshold_pct = cfg.threshold_pct.clamp(0, 100);
         let secs = cfg.effective_cooldown_secs();
         cfg.cooldown_secs = secs;
         cfg.cooldown_mins = (secs / 60).max(1);
+        if cfg.trigger_mode != "threshold" && cfg.trigger_mode != "timer" {
+            cfg.trigger_mode = "threshold".to_string();
+        }
         if cfg.mode != "light" && cfg.mode != "deep" {
             cfg.mode = "light".to_string();
         }
@@ -66,8 +69,12 @@ fn load_config() -> GuardConfig {
         return GuardConfig::default();
     };
     let mut cfg = serde_json::from_str::<GuardConfig>(&text).unwrap_or_default();
+    cfg.threshold_pct = cfg.threshold_pct.clamp(0, 100);
     cfg.cooldown_secs = cfg.effective_cooldown_secs();
     cfg.cooldown_mins = (cfg.cooldown_secs / 60).max(1);
+    if cfg.trigger_mode != "threshold" && cfg.trigger_mode != "timer" {
+        cfg.trigger_mode = "threshold".to_string();
+    }
     cfg
 }
 
@@ -246,26 +253,40 @@ pub fn spawn_guard_thread(app: AppHandle, state: Arc<GuardState>) {
             }
 
             let cfg = state.get_config();
-            if !cfg.enabled || pct < cfg.threshold_pct {
+            if !cfg.enabled {
                 continue;
             }
 
             let cooldown = Duration::from_secs(cfg.effective_cooldown_secs() as u64);
-            let panic_pct = cfg.threshold_pct.saturating_add(10).clamp(88, 93);
-            let is_panic = pct >= panic_pct;
-            let is_spike = pct >= prev_pct.saturating_add(8);
-
-            if let Some(prev) = last_run {
-                let elapsed = prev.elapsed();
-                let allowed = if is_panic {
-                    elapsed >= Duration::from_secs(15)
-                } else if is_spike {
-                    elapsed >= Duration::from_secs(20)
-                } else {
-                    elapsed >= cooldown
-                };
-                if !allowed {
+            if cfg.trigger_mode == "timer" {
+                match last_run {
+                    Some(prev) if prev.elapsed() >= cooldown => {}
+                    Some(_) => continue,
+                    None => {
+                        last_run = Some(Instant::now());
+                        continue;
+                    }
+                }
+            } else {
+                if pct < cfg.threshold_pct {
                     continue;
+                }
+                let panic_pct = cfg.threshold_pct.saturating_add(10).clamp(88, 93);
+                let is_panic = pct >= panic_pct;
+                let is_spike = pct >= prev_pct.saturating_add(8);
+
+                if let Some(prev) = last_run {
+                    let elapsed = prev.elapsed();
+                    let allowed = if is_panic {
+                        elapsed >= Duration::from_secs(15)
+                    } else if is_spike {
+                        elapsed >= Duration::from_secs(20)
+                    } else {
+                        elapsed >= cooldown
+                    };
+                    if !allowed {
+                        continue;
+                    }
                 }
             }
 

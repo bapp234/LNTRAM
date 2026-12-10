@@ -20,7 +20,7 @@
         </nav>
       </div>
       <div class="header-right">
-        <span id="app-ver" class="status-tag tabular">v0.1.3</span>
+        <span id="app-ver" class="status-tag tabular">v0.1.4</span>
         <span id="admin-state" class="status-tag" data-i18n="checking">Đang kiểm tra</span>
         <button id="btn-admin" class="btn subtle hidden" data-i18n="btn_admin">Chạy quyền Admin</button>
         <button id="btn-lang" class="btn subtle sm" title="Switch language">EN</button>
@@ -65,25 +65,39 @@
             </label>
             <div class="guard-controls">
               <label class="guard-field">
-                <span data-i18n="guard_threshold">Ngưỡng</span>
-                <select id="guard-threshold" class="sel">
-                  <option value="70">70%</option>
-                  <option value="75">75%</option>
-                  <option value="80">80%</option>
-                  <option value="85" selected>85%</option>
-                  <option value="90">90%</option>
+                <span data-i18n="guard_trigger">Kiểu</span>
+                <select id="guard-trigger" class="sel">
+                  <option value="threshold" selected data-i18n="trig_ram">Theo mức RAM</option>
+                  <option value="timer" data-i18n="trig_timer">Theo thời gian</option>
                 </select>
+              </label>
+              <label id="guard-threshold-wrap" class="guard-field">
+                <span data-i18n="guard_threshold">Ngưỡng</span>
+                <span class="inp-unit">
+                  <input id="guard-threshold" class="inp-num tabular" type="number" min="0" max="100" step="1" value="80" inputmode="numeric" list="ram-presets" />
+                  <span>%</span>
+                </span>
+                <datalist id="ram-presets">
+                  <option value="50"></option>
+                  <option value="60"></option>
+                  <option value="70"></option>
+                  <option value="75"></option>
+                  <option value="80"></option>
+                  <option value="85"></option>
+                  <option value="90"></option>
+                  <option value="95"></option>
+                </datalist>
               </label>
               <label class="guard-field">
                 <span data-i18n="guard_interval">Lặp</span>
-                <select id="guard-cooldown" class="sel">
-                  <option value="30">30 giây</option>
-                  <option value="60" selected>1 phút</option>
-                  <option value="120">2 phút</option>
-                  <option value="180">3 phút</option>
-                  <option value="300">5 phút</option>
-                  <option value="600">10 phút</option>
-                </select>
+                <span class="inp-pair">
+                  <input id="guard-time-val" class="inp-num tabular" type="number" min="1" max="60" step="1" value="1" inputmode="numeric" list="time-presets" />
+                  <select id="guard-time-unit" class="sel">
+                    <option value="s" data-i18n="sec_unit">giây</option>
+                    <option value="m" selected data-i18n="min_unit">phút</option>
+                  </select>
+                </span>
+                <datalist id="time-presets"></datalist>
               </label>
               <label class="guard-field">
                 <span data-i18n="guard_mode">Mức</span>

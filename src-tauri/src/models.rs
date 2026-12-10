@@ -156,9 +156,15 @@ pub struct TrimResult {
     pub ram_after_mb: f64,
 }
 
+fn default_trigger_mode() -> String {
+    "threshold".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GuardConfig {
     pub enabled: bool,
+    #[serde(default = "default_trigger_mode")]
+    pub trigger_mode: String,
     pub threshold_pct: u32,
     pub cooldown_mins: u32,
     #[serde(default)]
@@ -173,7 +179,7 @@ pub struct GuardConfig {
 impl GuardConfig {
     pub fn effective_cooldown_secs(&self) -> u32 {
         if self.cooldown_secs > 0 {
-            self.cooldown_secs.clamp(15, 3600)
+            self.cooldown_secs.clamp(30, 3600)
         } else {
             (self.cooldown_mins.clamp(1, 60)) * 60
         }
@@ -184,6 +190,7 @@ impl Default for GuardConfig {
     fn default() -> Self {
         Self {
             enabled: false,
+            trigger_mode: default_trigger_mode(),
             threshold_pct: 80,
             cooldown_mins: 1,
             cooldown_secs: 60,

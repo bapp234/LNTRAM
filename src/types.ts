@@ -115,6 +115,7 @@ export interface TrimResult {
 
 export interface GuardConfig {
   enabled: boolean;
+  trigger_mode: "threshold" | "timer";
   threshold_pct: number;
   cooldown_mins: number;
   cooldown_secs: number;

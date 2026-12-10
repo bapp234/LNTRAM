@@ -4,22 +4,51 @@ import type { GuardConfig } from "./types";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
+const SEC_PRESETS = [30, 45, 60, 90, 120, 180, 300];
+const MIN_PRESETS = [1, 2, 3, 5, 10, 15, 30, 60];
+
+function clampInt(raw: string, min: number, max: number, fallback: number): number {
+  const digits = raw.replace(/[^\d]/g, "");
+  if (!digits) return fallback;
+  const parsed = Number.parseInt(digits, 10);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, parsed));
+}
+
 function formatInterval(secs: number): string {
-  if (secs < 60) return isEn() ? `${secs}s` : `${secs} giây`;
+  if (secs < 60 || secs % 60 !== 0) return isEn() ? `${secs}s` : `${secs} giây`;
   const mins = Math.round(secs / 60);
   return isEn() ? `${mins} min` : `${mins} phút`;
 }
 
+function syncTimePresets(unit: "s" | "m"): void {
+  const inp = $<HTMLInputElement>("guard-time-val");
+  inp.min = unit === "s" ? "30" : "1";
+  inp.max = unit === "s" ? "3600" : "60";
+  const dl = $("time-presets");
+  const list = unit === "s" ? SEC_PRESETS : MIN_PRESETS;
+  dl.innerHTML = list.map((v) => `<option value="${v}"></option>`).join("");
+}
+
+function syncTriggerState(trigger: "threshold" | "timer"): void {
+  const isTimer = trigger === "timer";
+  $("guard-threshold-wrap").classList.toggle("disabled", isTimer);
+  $<HTMLInputElement>("guard-threshold").disabled = isTimer;
+}
+
 function renderGuard(cfg: GuardConfig): void {
+  const trigger: "threshold" | "timer" = cfg.trigger_mode === "timer" ? "timer" : "threshold";
   $<HTMLInputElement>("guard-enabled").checked = cfg.enabled;
-  $<HTMLSelectElement>("guard-threshold").value = String(cfg.threshold_pct);
-  const secs = cfg.cooldown_secs > 0 ? cfg.cooldown_secs : cfg.cooldown_mins * 60;
-  const cdSel = $<HTMLSelectElement>("guard-cooldown");
-  const validOpts = Array.from(cdSel.options).map((o) => Number(o.value));
-  const closest = validOpts.reduce((best, v) =>
-    Math.abs(v - secs) < Math.abs(best - secs) ? v : best
-  );
-  cdSel.value = String(closest);
+  $<HTMLSelectElement>("guard-trigger").value = trigger;
+  $<HTMLInputElement>("guard-threshold").value = String(Math.min(100, Math.max(0, Math.round(cfg.threshold_pct))));
+  syncTriggerState(trigger);
+
+  const secs = Math.min(3600, Math.max(30, cfg.cooldown_secs > 0 ? cfg.cooldown_secs : cfg.cooldown_mins * 60));
+  const useMins = secs >= 60 && secs % 60 === 0;
+  const unit: "s" | "m" = useMins ? "m" : "s";
+  $<HTMLSelectElement>("guard-time-unit").value = unit;
+  syncTimePresets(unit);
+  $<HTMLInputElement>("guard-time-val").value = String(useMins ? Math.round(secs / 60) : secs);
   $<HTMLSelectElement>("guard-mode").value = cfg.mode;
 
   const stat = $("guard-stat");
@@ -29,10 +58,14 @@ function renderGuard(cfg: GuardConfig): void {
     stat.textContent = isEn()
       ? `Active (${cfg.auto_runs} runs, last -${cfg.last_auto_freed_mb.toFixed(0)} MB)`
       : `Đang bật (đã tự xả ${cfg.auto_runs} lần, gần nhất -${cfg.last_auto_freed_mb.toFixed(0)} MB)`;
+  } else if (trigger === "timer") {
+    stat.textContent = isEn()
+      ? `Active (every ${formatInterval(secs)}, ignores RAM %)`
+      : `Đang bật (định kỳ mỗi ${formatInterval(secs)}, không xét % RAM)`;
   } else {
     stat.textContent = isEn()
-      ? `Active (auto-trim at ≥ ${cfg.threshold_pct}%)`
-      : `Đang bật (tự xả khi ≥ ${cfg.threshold_pct}%)`;
+      ? `Active (≥ ${cfg.threshold_pct}%, every ${formatInterval(secs)})`
+      : `Đang bật (≥ ${cfg.threshold_pct}%, lặp ${formatInterval(secs)})`;
   }
 }
 
@@ -44,11 +77,31 @@ export async function loadGuardConfig(): Promise<void> {
 export function bindGuardControls(
   onNotify: (msg: string, kind?: "info" | "ok" | "err") => void
 ): void {
+  const blockNonInt = (e: KeyboardEvent) => {
+    if ([".", ",", "-", "+", "e", "E"].includes(e.key)) e.preventDefault();
+  };
+  $<HTMLInputElement>("guard-threshold").addEventListener("keydown", blockNonInt);
+  $<HTMLInputElement>("guard-time-val").addEventListener("keydown", blockNonInt);
+
   const save = async () => {
-    const secs = Number($<HTMLSelectElement>("guard-cooldown").value) || 60;
+    const trigger: "threshold" | "timer" =
+      $<HTMLSelectElement>("guard-trigger").value === "timer" ? "timer" : "threshold";
+    syncTriggerState(trigger);
+
+    const thrInp = $<HTMLInputElement>("guard-threshold");
+    const thresholdPct = clampInt(thrInp.value, 0, 100, 80);
+    thrInp.value = String(thresholdPct);
+
+    const unit: "s" | "m" = $<HTMLSelectElement>("guard-time-unit").value === "s" ? "s" : "m";
+    const timeInp = $<HTMLInputElement>("guard-time-val");
+    const rawVal = clampInt(timeInp.value, unit === "s" ? 30 : 1, unit === "s" ? 3600 : 60, unit === "s" ? 60 : 1);
+    timeInp.value = String(rawVal);
+    const secs = Math.min(3600, Math.max(30, unit === "s" ? rawVal : rawVal * 60));
+
     const cfg: GuardConfig = {
       enabled: $<HTMLInputElement>("guard-enabled").checked,
-      threshold_pct: Number($<HTMLSelectElement>("guard-threshold").value),
+      trigger_mode: trigger,
+      threshold_pct: thresholdPct,
       cooldown_mins: Math.max(1, Math.round(secs / 60)),
       cooldown_secs: secs,
       mode: $<HTMLSelectElement>("guard-mode").value,
@@ -59,22 +112,37 @@ export function bindGuardControls(
       const saved = await invoke<GuardConfig>("set_guard_config", { config: cfg });
       renderGuard(saved);
       const effSecs = saved.cooldown_secs > 0 ? saved.cooldown_secs : saved.cooldown_mins * 60;
-      onNotify(
-        saved.enabled
+      const msg = !saved.enabled
+        ? isEn()
+          ? "Auto-Guard disabled (closing exits completely — 0 MB idle)."
+          : "Đã tắt Auto-Guard (đóng cửa sổ sẽ thoát hẳn 0 MB nền)."
+        : saved.trigger_mode === "timer"
           ? isEn()
-            ? `Auto-Guard enabled (≥ ${saved.threshold_pct}%, every ${formatInterval(effSecs)}, fast panic trim ≥88%).`
-            : `Đã bật Auto-Guard (≥ ${saved.threshold_pct}%, lặp ${formatInterval(effSecs)}, tự xả khẩn cấp khi ≥88%).`
+            ? `Auto-Guard Timer enabled (every ${formatInterval(effSecs)}, ignores RAM %).`
+            : `Đã bật Auto-Guard theo thời gian (xả mỗi ${formatInterval(effSecs)}, bỏ qua mức RAM).`
           : isEn()
-            ? "Auto-Guard disabled (closing exits completely — 0 MB idle)."
-            : "Đã tắt Auto-Guard (đóng cửa sổ sẽ thoát hẳn 0 MB nền).",
-        "ok"
-      );
+            ? `Auto-Guard enabled (≥ ${saved.threshold_pct}%, every ${formatInterval(effSecs)}, fast panic trim ≥88%).`
+            : `Đã bật Auto-Guard theo RAM (≥ ${saved.threshold_pct}%, lặp ${formatInterval(effSecs)}, tự xả khẩn cấp ≥88%).`;
+      onNotify(msg, "ok");
     } catch (err) {
       onNotify(String(err), "err");
     }
   };
 
-  for (const id of ["guard-enabled", "guard-threshold", "guard-cooldown", "guard-mode"]) {
+  $<HTMLSelectElement>("guard-time-unit").addEventListener("change", () => {
+    const unit: "s" | "m" = $<HTMLSelectElement>("guard-time-unit").value === "s" ? "s" : "m";
+    const inp = $<HTMLInputElement>("guard-time-val");
+    const cur = clampInt(inp.value, 1, 3600, 60);
+    syncTimePresets(unit);
+    inp.value = String(
+      unit === "m"
+        ? Math.min(60, Math.max(1, Math.round(cur / 60)))
+        : Math.min(3600, Math.max(30, cur * 60))
+    );
+    void save();
+  });
+
+  for (const id of ["guard-enabled", "guard-trigger", "guard-threshold", "guard-time-val", "guard-mode"]) {
     $(id).addEventListener("change", () => void save());
   }
 }
