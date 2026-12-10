@@ -1,4 +1,5 @@
 pub mod catalog;
+pub mod hw_ops;
 pub mod oem_scanner;
 pub mod reg_ops;
 pub mod svc_ops;
@@ -8,7 +9,7 @@ use sysinfo::System;
 use tauri::{AppHandle, Emitter};
 
 use crate::models::{ApplyResult, RegBackupEntry, ServiceBackupEntry, TweakStatus};
-use crate::snapshot;
+use crate::snapshot::{self, ExtraBackup};
 use catalog::{TweakDef, TWEAKS};
 
 const SVCHOST_PATH: &str = r"SYSTEM\CurrentControlSet\Control";
@@ -56,6 +57,9 @@ fn is_tweak_applied(def: &TweakDef, sys: &System, oem_found: &[String], hv_mode:
         }
         Some("oem_on_demand") => oem_found.is_empty(),
         Some("hypervisor_off") => hv_mode.eq_ignore_ascii_case("off"),
+        Some("power_igpu_balance") => hw_ops::read_saved_power_mode() != "default",
+        Some("dual_gpu_pref") => hw_ops::is_dual_gpu_pref_applied(),
+        Some("ntfs_last_access") => hw_ops::is_ntfs_last_access_disabled(),
         _ => true,
     };
     regs_ok && svcs_ok && dyn_ok
@@ -99,7 +103,7 @@ pub fn toggle_single_service(name: &str, mode: &str) -> Result<(), String> {
     let running_set = svc_ops::list_running_service_names();
     let backup = svc_ops::backup_service(name, &running_set);
     svc_ops::set_service_mode(name, mode)?;
-    let _ = snapshot::merge_and_save_snapshot(ram_mb, &[], Vec::new(), vec![backup], None);
+    let _ = snapshot::merge_and_save_snapshot(ram_mb, &[], Vec::new(), vec![backup], ExtraBackup::default());
     Ok(())
 }
 
@@ -114,7 +118,7 @@ pub fn apply_tweaks(app: &AppHandle, ids: Vec<String>) -> Result<ApplyResult, St
 
     let mut reg_backups: Vec<RegBackupEntry> = Vec::new();
     let mut svc_backups: Vec<ServiceBackupEntry> = Vec::new();
-    let mut prev_hv: Option<String> = None;
+    let mut extra = ExtraBackup::default();
     let mut applied_ids: Vec<String> = Vec::new();
     let mut failed: Vec<String> = Vec::new();
     let mut reboot_required = false;
@@ -192,7 +196,42 @@ pub fn apply_tweaks(app: &AppHandle, ids: Vec<String>) -> Result<ApplyResult, St
                 let prev = svc_ops::read_hypervisor_launch_type();
                 match svc_ops::set_hypervisor_launch_type("off") {
                     Ok(()) => {
-                        prev_hv = Some(prev);
+                        extra.prev_hypervisor = Some(prev);
+                        any_changed = true;
+                    }
+                    Err(e) => {
+                        failed.push(format!("{}: {e}", def.name));
+                        ok = false;
+                    }
+                }
+            }
+            Some("power_igpu_balance") => match hw_ops::apply_power_mode("igpu_balance") {
+                Ok(_) => {
+                    extra.power_tuned = true;
+                    any_changed = true;
+                }
+                Err(e) => {
+                    failed.push(format!("{}: {e}", def.name));
+                    ok = false;
+                }
+            },
+            Some("dual_gpu_pref") => match hw_ops::apply_dual_gpu_preferences() {
+                Ok(added) => {
+                    if !added.is_empty() {
+                        extra.gpu_pref_keys.extend(added);
+                        any_changed = true;
+                    }
+                }
+                Err(e) => {
+                    failed.push(format!("{}: {e}", def.name));
+                    ok = false;
+                }
+            },
+            Some("ntfs_last_access") => {
+                let prev = hw_ops::is_ntfs_last_access_disabled();
+                match hw_ops::set_ntfs_last_access(true) {
+                    Ok(()) => {
+                        extra.prev_ntfs_last_access = Some(prev);
                         any_changed = true;
                     }
                     Err(e) => {
@@ -216,8 +255,12 @@ pub fn apply_tweaks(app: &AppHandle, ids: Vec<String>) -> Result<ApplyResult, St
         }
     }
 
-    let snap_path = if !reg_backups.is_empty() || !svc_backups.is_empty() || prev_hv.is_some() {
-        snapshot::merge_and_save_snapshot(ram_before_mb, &applied_ids, reg_backups, svc_backups, prev_hv)?
+    let has_extra = extra.prev_hypervisor.is_some()
+        || extra.power_tuned
+        || extra.prev_ntfs_last_access.is_some()
+        || !extra.gpu_pref_keys.is_empty();
+    let snap_path = if !reg_backups.is_empty() || !svc_backups.is_empty() || has_extra {
+        snapshot::merge_and_save_snapshot(ram_before_mb, &applied_ids, reg_backups, svc_backups, extra)?
     } else {
         snapshot::snapshot_file_path().to_string_lossy().to_string()
     };
@@ -235,8 +278,11 @@ pub fn restore_backup(app: &AppHandle) -> Result<ApplyResult, String> {
     let snap = snapshot::load_snapshot()
         .ok_or_else(|| "Chưa có bản sao lưu để khôi phục.".to_string())?;
 
-    let extra = usize::from(snap.prev_hypervisor_launch.is_some());
-    let total = (snap.registry_entries.len() + snap.service_entries.len() + extra).max(1);
+    let extra_steps = usize::from(snap.prev_hypervisor_launch.is_some())
+        + usize::from(snap.prev_power_tuned)
+        + usize::from(snap.prev_ntfs_last_access.is_some())
+        + usize::from(!snap.gpu_pref_keys.is_empty());
+    let total = (snap.registry_entries.len() + snap.service_entries.len() + extra_steps).max(1);
     let mut step = 0usize;
     let mut failed = Vec::new();
 
@@ -260,6 +306,25 @@ pub fn restore_backup(app: &AppHandle) -> Result<ApplyResult, String> {
         if let Err(e) = svc_ops::set_hypervisor_launch_type(prev_hv) {
             failed.push(e);
         }
+    }
+    if snap.prev_power_tuned {
+        step += 1;
+        emit_progress(app, step, total, "Khôi phục Power & CPU Boost");
+        if let Err(e) = hw_ops::apply_power_mode("default") {
+            failed.push(e);
+        }
+    }
+    if let Some(prev_ntfs) = snap.prev_ntfs_last_access {
+        step += 1;
+        emit_progress(app, step, total, "Khôi phục NTFS LastAccess");
+        if let Err(e) = hw_ops::set_ntfs_last_access(prev_ntfs) {
+            failed.push(e);
+        }
+    }
+    if !snap.gpu_pref_keys.is_empty() {
+        step += 1;
+        emit_progress(app, step, total, "Khôi phục GPU Preference");
+        hw_ops::restore_dual_gpu_preferences(&snap.gpu_pref_keys);
     }
 
     let snap_path = snapshot::snapshot_file_path().to_string_lossy().to_string();

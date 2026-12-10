@@ -11,6 +11,11 @@ pub struct ProcessMemInfo {
 pub struct HardwareProfile {
     pub os_name: String,
     pub cpu_name: String,
+    pub is_hybrid_cpu: bool,
+    pub gpu_name: String,
+    pub gpu_kind: String,
+    pub has_dual_gpu: bool,
+    pub power_mode: String,
     pub ram_slots: u32,
     pub disk_type: String,
     pub c_free_gb: f64,
@@ -72,6 +77,12 @@ pub struct BackupSnapshot {
     pub service_entries: Vec<ServiceBackupEntry>,
     #[serde(default)]
     pub prev_hypervisor_launch: Option<String>,
+    #[serde(default)]
+    pub prev_power_tuned: bool,
+    #[serde(default)]
+    pub prev_ntfs_last_access: Option<bool>,
+    #[serde(default)]
+    pub gpu_pref_keys: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

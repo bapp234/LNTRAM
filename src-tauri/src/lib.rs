@@ -145,6 +145,27 @@ fn set_tray_language(app: tauri::AppHandle, lang: String) {
 }
 
 #[tauri::command]
+async fn set_power_profile(mode: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || tweaks::hw_ops::apply_power_mode(&mode))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn run_ssd_trim() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(tweaks::hw_ops::run_ssd_trim)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn run_winsxs_cleanup() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(tweaks::hw_ops::run_winsxs_cleanup)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 fn open_taskbar_settings() -> Result<(), String> {
     std::process::Command::new("cmd")
         .args(["/C", "start", "", "ms-settings:taskbar"])
@@ -203,7 +224,10 @@ pub fn run() {
             install_github_update,
             open_taskbar_settings,
             relaunch_as_admin,
-            set_tray_language
+            set_tray_language,
+            set_power_profile,
+            run_ssd_trim,
+            run_winsxs_cleanup
         ])
         .build(tauri::generate_context!())
         .expect("failed to build LNTRAM application");

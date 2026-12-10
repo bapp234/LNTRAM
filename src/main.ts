@@ -12,6 +12,7 @@ import type {
   UpdateCheckResult,
 } from "./types";
 import { bindGuardControls, loadGuardConfig } from "./guard_ui";
+import { bindHardwareControls } from "./hw_ui";
 import { applyStaticI18n, getLang, isEn, setLang, t } from "./i18n";
 import {
   escapeHtml,
@@ -443,6 +444,11 @@ $("btn-refresh").addEventListener("click", () => void loadActiveTab());
 $("btn-trim-light").addEventListener("click", () => void runTrim("light"));
 $("btn-trim-deep").addEventListener("click", () => void runTrim("deep"));
 bindGuardControls(showNotice);
+bindHardwareControls({
+  onNotify: showNotice,
+  onProgress: (active, label = "") => setProgress(active, label),
+  onRefresh: () => loadActiveTab(),
+});
 $("btn-check-update").addEventListener("click", () => void checkUpdate());
 $("btn-scan-junk").addEventListener("click", () => void scanJunk());
 $("btn-run-clean").addEventListener("click", () => void runClean());

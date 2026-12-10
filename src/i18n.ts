@@ -38,7 +38,13 @@ const DICT: Record<Lang, Record<string, string>> = {
     mode_deep: "Xả sâu",
     guard_off: "Đang tắt (0 MB nền)",
     hw_os: "Hệ điều hành",
+    hw_gpu: "Đồ họa / GPU",
     hw_disk: "Ổ đĩa C:",
+    hw_power: "Chế độ CPU / Nhiệt",
+    pwr_default: "Mặc định",
+    pwr_igpu: "Cân bằng iGPU",
+    pwr_perf: "Hiệu năng",
+    pwr_cool: "Mát máy (tắt Boost)",
     state_on: "Đang bật",
     state_running: "Đang chạy",
     state_off: "Đã tắt",
@@ -77,6 +83,8 @@ const DICT: Record<Lang, Record<string, string>> = {
     all_drives: "Tất cả ổ",
     drive_prefix: "Ổ",
     not_scanned: "Chưa quét",
+    btn_ssd_trim: "SSD TRIM",
+    btn_winsxs: "Dọn WinSxS",
     btn_scan: "Quét rác",
     btn_scan_busy: "Đang quét",
     btn_clean: "Dọn mục đã chọn",
@@ -132,7 +140,13 @@ const DICT: Record<Lang, Record<string, string>> = {
     mode_deep: "Deep",
     guard_off: "Disabled (0 MB idle)",
     hw_os: "Operating System",
+    hw_gpu: "Graphics / GPU",
     hw_disk: "Drive C:",
+    hw_power: "CPU / Thermal Mode",
+    pwr_default: "Default",
+    pwr_igpu: "iGPU Balance",
+    pwr_perf: "Performance",
+    pwr_cool: "Cool (Boost Off)",
     state_on: "Enabled",
     state_running: "Running",
     state_off: "Disabled",
@@ -171,6 +185,8 @@ const DICT: Record<Lang, Record<string, string>> = {
     all_drives: "All Drives",
     drive_prefix: "Drive",
     not_scanned: "Not scanned",
+    btn_ssd_trim: "SSD TRIM",
+    btn_winsxs: "Clean WinSxS",
     btn_scan: "Scan Junk",
     btn_scan_busy: "Scanning",
     btn_clean: "Clean Selected",
@@ -240,11 +256,24 @@ export function applyStaticI18n(): void {
   }
 }
 
+const CAT_EN: Record<string, string> = {
+  "Giao diện": "UI & Shell",
+  "Trình duyệt": "Browser",
+  "Đồ họa / iGPU": "Graphics / iGPU",
+  "Đồ họa / VRAM": "Graphics / VRAM",
+  "CPU & Nhiệt": "CPU & Thermal",
+  "Ổ đĩa": "Disk & SSD",
+  "Hệ thống": "System",
+  "Dịch vụ": "Services",
+  "Nâng cao": "Advanced",
+};
+
 export function localizeTweak(tw: TweakStatus): TweakStatus {
   if (currentLang === "vi") return tw;
   const en = TWEAKS_EN[tw.id];
-  if (!en) return tw;
-  return { ...tw, name: en.name, description: en.description, limitation: en.limitation };
+  const category = CAT_EN[tw.category] ?? tw.category;
+  if (!en) return { ...tw, category };
+  return { ...tw, category, name: en.name, description: en.description, limitation: en.limitation };
 }
 
 export function localizeCleanTarget(item: CleanTargetInfo): CleanTargetInfo {

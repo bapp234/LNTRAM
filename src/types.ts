@@ -7,6 +7,11 @@ export interface ProcessMemInfo {
 export interface HardwareProfile {
   os_name: string;
   cpu_name: string;
+  is_hybrid_cpu: boolean;
+  gpu_name: string;
+  gpu_kind: string;
+  has_dual_gpu: boolean;
+  power_mode: string;
   ram_slots: number;
   disk_type: string;
   c_free_gb: number;

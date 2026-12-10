@@ -143,6 +143,51 @@ fn build_clean_specs(drives: &[DriveSpaceInfo]) -> Vec<CleanSpec> {
                 filter_prefix: None,
             });
         }
+        let brave_cache = local_path.join(r"BraveSoftware\Brave-Browser\User Data\Default\Cache\Cache_Data");
+        if brave_cache.exists() {
+            specs.push(CleanSpec {
+                id: "brave_cache".into(),
+                drive: "C:".into(),
+                label: "Cache trình duyệt Brave".into(),
+                path: brave_cache,
+                note: "Chỉ xóa cache ảnh/JS — giữ nguyên mật khẩu & cookie".into(),
+                default_checked: false,
+                filter_prefix: None,
+            });
+        }
+        let vendor_shaders: &[(&str, &str, PathBuf)] = &[
+            ("intel_shader", "Intel GPU Shader Cache", local_path.join(r"Intel\ShaderCache")),
+            ("nvidia_dxcache", "NVIDIA DirectX Shader Cache", local_path.join(r"NVIDIA\DXCache")),
+            ("nvidia_glcache", "NVIDIA OpenGL Shader Cache", local_path.join(r"NVIDIA\GLCache")),
+            ("amd_dxcache", "AMD GPU Shader Cache", local_path.join(r"AMD\DxCache")),
+        ];
+        for (id, label, path) in vendor_shaders {
+            if path.exists() {
+                specs.push(CleanSpec {
+                    id: (*id).into(),
+                    drive: "C:".into(),
+                    label: (*label).into(),
+                    path: path.clone(),
+                    note: "An toàn — giảm khựng hình do shader cũ, driver tự tạo lại".into(),
+                    default_checked: true,
+                    filter_prefix: None,
+                });
+            }
+        }
+        if let Ok(profile) = std::env::var("USERPROFILE") {
+            let intel_low = PathBuf::from(profile).join(r"AppData\LocalLow\Intel\ShaderCache");
+            if intel_low.exists() {
+                specs.push(CleanSpec {
+                    id: "intel_shader_low".into(),
+                    drive: "C:".into(),
+                    label: "Intel Shader Cache (LocalLow)".into(),
+                    path: intel_low,
+                    note: "An toàn — giảm khựng hình trên Intel UHD/Iris Xe".into(),
+                    default_checked: true,
+                    filter_prefix: None,
+                });
+            }
+        }
     }
 
     // Multi-drive Recycle Bin scan across EVERY fixed drive (C:, D:, E:, ...)

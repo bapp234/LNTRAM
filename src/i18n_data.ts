@@ -21,9 +21,44 @@ export const TWEAKS_EN: Record<string, TweakText> = {
     limitation: "Instant effect; disables translucent glass on Taskbar and windows.",
   },
   browser_memory_saver: {
-    name: "Chrome & Edge Memory Saver",
-    description: "Enables tab sleeping, disables preloading and background persistence when closed.",
-    limitation: "Takes effect after restarting Chrome/Edge; no Windows reboot needed.",
+    name: "Chrome / Edge / Brave Memory & VRAM Saver",
+    description: "Enables aggressive Memory Saver, tab discarding, and disables background persistence.",
+    limitation: "Takes effect after restarting the browser; no Windows reboot needed.",
+  },
+  dwm_lean_visuals: {
+    name: "Lean DWM Visuals (iGPU & Low-End CPU)",
+    description: "Disables heavy animations & Aero Peek while keeping sharp ClearType fonts & thumbnails.",
+    limitation: "Reduces dwm.exe compositing load and shared RAM bandwidth on integrated GPUs.",
+  },
+  cpu_igpu_power_balance: {
+    name: "Balance CPU Boost & Reserve iGPU Power",
+    description: "Applies Efficient Aggressive Boost + EPP (Speed Shift) so CPU bursts do not starve iGPU TDP.",
+    limitation: "Instant effect; switch anytime between iGPU Balance, Performance, or Cool Mode on Overview.",
+  },
+  gpu_pref_background_igpu: {
+    name: "Pin Background Apps to iGPU (Reserve dGPU VRAM)",
+    description: "On dual-GPU laptops, forces browsers/Zalo/Discord/Spotify to iGPU so dGPU VRAM stays free.",
+    limitation: "Safely skipped on single-GPU systems.",
+  },
+  disable_mpo_igpu: {
+    name: "Disable MPO (Fix iGPU Video/Scroll Stutter)",
+    description: "Disables DWM Multi-Plane Overlay to fix black flashes & video stutter on Intel/AMD iGPUs.",
+    limitation: "Requires restart; fully reversible via 1-click Restore.",
+  },
+  cpu_foreground_responsiveness: {
+    name: "Foreground Responsiveness (CPU Scheduler)",
+    description: "Tunes Win32PrioritySeparation (0x26), MMCSS & NetworkThrottling for smoother multitasking.",
+    limitation: "Requires restart; safe multimedia preset that keeps background services stable.",
+  },
+  disable_ntfs_last_access: {
+    name: "Disable NTFS LastAccess Writes (SSD Longevity)",
+    description: "Stops updating file access timestamps on every read, reducing unnecessary SSD/HDD I/O.",
+    limitation: "Requires restart for full effect.",
+  },
+  disable_hags_lowram: {
+    name: "Disable HAGS (Reduce Shared VRAM on 4–8GB)",
+    description: "Turns off Hardware-Accelerated GPU Scheduling to cut VRAM allocation overhead on low RAM.",
+    limitation: "Requires restart; keep enabled if using RTX 40-series DLSS Frame Generation.",
   },
   consolidate_svchost: {
     name: "Consolidate svchost.exe Processes",
@@ -108,6 +143,30 @@ export const CLEANER_EN: Record<string, { label: string; note: string }> = {
     label: "Microsoft Edge Cache",
     note: "Deletes only image/JS cache — keeps passwords & cookies",
   },
+  brave_cache: {
+    label: "Brave Browser Cache",
+    note: "Deletes only image/JS cache — keeps passwords & cookies",
+  },
+  intel_shader: {
+    label: "Intel GPU Shader Cache",
+    note: "Safe — fixes shader stutter, driver rebuilds automatically",
+  },
+  intel_shader_low: {
+    label: "Intel Shader Cache (LocalLow)",
+    note: "Safe — reduces stutter on Intel UHD/Iris Xe iGPUs",
+  },
+  nvidia_dxcache: {
+    label: "NVIDIA DirectX Shader Cache",
+    note: "Safe — removes stale shaders, driver rebuilds automatically",
+  },
+  nvidia_glcache: {
+    label: "NVIDIA OpenGL Shader Cache",
+    note: "Safe — removes stale OpenGL shaders",
+  },
+  amd_dxcache: {
+    label: "AMD GPU Shader Cache",
+    note: "Safe — fixes shader stutter on AMD Radeon/Vega GPUs",
+  },
 };
 
 export function translateAlertEn(msg: string): string {
@@ -117,6 +176,18 @@ export function translateAlertEn(msg: string): string {
   const freeMatch = msg.match(/([\d.]+)\s*GB/);
   if (msg.includes("Pagefile") && freeMatch) {
     return `Drive C: has ${freeMatch[1]} GB free — clean junk files so the Pagefile isn't constrained.`;
+  }
+  if (msg.includes("Pagefile đang bị tắt")) {
+    return "Pagefile is disabled — apps may crash when RAM fills up; re-enabling Pagefile is strongly recommended.";
+  }
+  if (msg.includes("dùng chung băng thông RAM")) {
+    return "Integrated / CPU-only graphics detected (shared RAM bandwidth) — enable Lean DWM & iGPU Balance.";
+  }
+  if (msg.includes("Máy 2 GPU")) {
+    return "Dual-GPU laptop detected — pin background apps to iGPU to keep discrete GPU VRAM free.";
+  }
+  if (msg.includes("Memory Compression đang tắt")) {
+    return "Memory Compression is off during heavy ≤ 8GB multitasking — keeping it enabled reduces SSD Pagefile stutter.";
   }
   if (msg.includes("HVCI")) {
     return "Memory Integrity (HVCI) is enabled — can be disabled in Maximum mode to save more RAM.";

@@ -41,12 +41,30 @@ pub fn get_backup_info() -> BackupInfo {
     }
 }
 
+pub struct ExtraBackup {
+    pub prev_hypervisor: Option<String>,
+    pub power_tuned: bool,
+    pub prev_ntfs_last_access: Option<bool>,
+    pub gpu_pref_keys: Vec<String>,
+}
+
+impl Default for ExtraBackup {
+    fn default() -> Self {
+        Self {
+            prev_hypervisor: None,
+            power_tuned: false,
+            prev_ntfs_last_access: None,
+            gpu_pref_keys: Vec::new(),
+        }
+    }
+}
+
 pub fn merge_and_save_snapshot(
     ram_used_mb_before: f64,
     new_tweak_ids: &[String],
     new_regs: Vec<RegBackupEntry>,
     new_svcs: Vec<ServiceBackupEntry>,
-    prev_hypervisor: Option<String>,
+    extra: ExtraBackup,
 ) -> Result<String, String> {
     let path = snapshot_file_path();
     if let Some(parent) = path.parent() {
@@ -65,10 +83,24 @@ pub fn merge_and_save_snapshot(
         registry_entries: Vec::new(),
         service_entries: Vec::new(),
         prev_hypervisor_launch: None,
+        prev_power_tuned: false,
+        prev_ntfs_last_access: None,
+        gpu_pref_keys: Vec::new(),
     });
 
-    if snap.prev_hypervisor_launch.is_none() && prev_hypervisor.is_some() {
-        snap.prev_hypervisor_launch = prev_hypervisor;
+    if snap.prev_hypervisor_launch.is_none() && extra.prev_hypervisor.is_some() {
+        snap.prev_hypervisor_launch = extra.prev_hypervisor;
+    }
+    if extra.power_tuned {
+        snap.prev_power_tuned = true;
+    }
+    if snap.prev_ntfs_last_access.is_none() && extra.prev_ntfs_last_access.is_some() {
+        snap.prev_ntfs_last_access = extra.prev_ntfs_last_access;
+    }
+    for key in extra.gpu_pref_keys {
+        if !snap.gpu_pref_keys.contains(&key) {
+            snap.gpu_pref_keys.push(key);
+        }
     }
 
     for id in new_tweak_ids {

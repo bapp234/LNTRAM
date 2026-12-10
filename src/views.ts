@@ -46,9 +46,14 @@ export function renderOverview(data: SystemSnapshot): void {
   $("update-ver-tag").textContent = `v${data.app_version}`;
 
   $("hw-os").textContent = hw.os_name.replace("Windows ", "Win ");
+  const gpuEl = $("hw-gpu");
+  gpuEl.textContent = hw.gpu_name;
+  gpuEl.title = `${hw.gpu_name} | CPU: ${hw.cpu_name}${hw.is_hybrid_cpu ? " (Hybrid P+E)" : ""}`;
   $("hw-disk").textContent = `${hw.c_free_gb.toFixed(0)}/${hw.c_total_gb.toFixed(0)} GB (${hw.disk_type})`;
-  $("hw-vbs").textContent = hw.vbs_running ? t("state_on") : t("state_off");
-  $("hw-sysmain").textContent = hw.sysmain_running ? t("state_running") : t("state_off");
+  $<HTMLSelectElement>("hw-power-mode").value = hw.power_mode || "default";
+  const hvciTxt = hw.vbs_running ? t("state_on") : t("state_off");
+  const smTxt = hw.sysmain_running ? t("state_running") : t("state_off");
+  $("hw-flags").textContent = `${hvciTxt} / ${smTxt}`;
 
   const alertSec = $("alerts-section");
   if (data.alerts.length === 0) {
@@ -83,7 +88,9 @@ export function renderTweaks(tweaks: TweakStatus[], selected: Set<string>): void
       const checked = selected.has(tw.id) ? "checked" : "";
       const stateChip = tw.applied
         ? `<span class="chip ok">${t("chip_applied")}</span>`
-        : `<span class="chip tabular">-${tw.est_ram_mb} MB</span>`;
+        : tw.est_ram_mb > 0
+          ? `<span class="chip tabular">-${tw.est_ram_mb} MB</span>`
+          : `<span class="chip">${escapeHtml(tw.category)}</span>`;
       const riskChip =
         tw.risk === "Cảnh báo" ? `<span class="chip err">${t("chip_warn")}</span>` : "";
       const timingChip = tw.applied
