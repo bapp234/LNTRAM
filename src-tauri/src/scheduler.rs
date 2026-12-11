@@ -24,15 +24,35 @@ const CRITICAL_PROCS: &[&str] = &[
     "wininit",
     "services",
     "lsass",
+    "lsaiso",
     "winlogon",
+    "svchost",
     "dwm",
     "audiodg",
     "explorer",
     "sihost",
+    "shellhost",
     "fontdrvhost",
     "shellexperiencehost",
     "startmenuexperiencehost",
     "textinputhost",
+    "searchhost",
+    "searchapp",
+    "searchindexer",
+    "runtimebroker",
+    "msedgewebview2",
+    "applicationframehost",
+    "dllhost",
+    "taskhostw",
+    "conhost",
+    "windowsterminal",
+    "smartscreen",
+    "chxsmartscreen",
+    "lockapp",
+    "dashost",
+    "sppsvc",
+    "wudfhost",
+    "wmiprvse",
     "ctfmon",
     "unikeynt",
     "evkey",
@@ -44,6 +64,8 @@ const CRITICAL_PROCS: &[&str] = &[
     "win-lean",
     "winlean",
 ];
+
+const BROWSER_PROCS: &[&str] = &["chrome", "msedge", "brave", "firefox", "opera", "vivaldi", "arc"];
 
 pub struct SchedulerState {
     pub config: Mutex<SchedulerConfig>,
@@ -176,11 +198,28 @@ fn restore_pid(pid: u32, topo: CpuTopology) {
     }
 }
 
-fn protect_dwm_and_audio(sys: &System) {
+fn protect_dwm_and_audio(sys: &System, topo: CpuTopology) {
+    const HEAL_SHELL: &[&str] = &[
+        "dwm",
+        "audiodg",
+        "svchost",
+        "searchhost",
+        "startmenuexperiencehost",
+        "textinputhost",
+        "shellhost",
+        "runtimebroker",
+        "msedgewebview2",
+        "ctfmon",
+    ];
     for (pid, info) in sys.processes() {
         let name = normalize_name(&info.name().to_string_lossy());
-        if name == "dwm" || name == "audiodg" {
-            scheduler_win::set_process_eco_qos(pid.as_u32(), false);
+        if HEAL_SHELL.contains(&name.as_str()) {
+            let raw = pid.as_u32();
+            scheduler_win::set_process_eco_qos(raw, false);
+            scheduler_win::set_process_io_priority(raw, IO_PRIORITY_NORMAL);
+            if topo.has_hybrid_cores && topo.all_core_mask != 0 {
+                scheduler_win::set_process_affinity(raw, topo.all_core_mask);
+            }
         }
     }
 }
@@ -239,7 +278,7 @@ pub fn spawn_scheduler_thread(state: Arc<SchedulerState>) {
             );
 
             if !protected_once {
-                protect_dwm_and_audio(&sys);
+                protect_dwm_and_audio(&sys, state.topo);
                 protected_once = true;
             }
 
@@ -339,14 +378,18 @@ pub fn spawn_scheduler_thread(state: Arc<SchedulerState>) {
                 }
 
                 // Background EcoQoS + I/O Very Low + E-Core Affinity
+                // Skip I/O Very Low on browsers so background downloads stay at full speed.
                 if (cfg.eco_qos_bg || cfg.ecore_pin_bg)
                     && info.memory() >= 15 * 1024 * 1024
                     && !bg_throttled.contains(&raw)
                 {
                     let mut touched = false;
+                    let is_browser = BROWSER_PROCS.contains(&name.as_str());
                     if cfg.eco_qos_bg {
                         touched |= scheduler_win::set_process_eco_qos(raw, true);
-                        touched |= scheduler_win::set_process_io_priority(raw, IO_PRIORITY_VERY_LOW);
+                        if !is_browser {
+                            touched |= scheduler_win::set_process_io_priority(raw, IO_PRIORITY_VERY_LOW);
+                        }
                     }
                     if cfg.ecore_pin_bg && state.topo.has_hybrid_cores {
                         touched |= scheduler_win::set_process_affinity(raw, state.topo.e_core_mask);
