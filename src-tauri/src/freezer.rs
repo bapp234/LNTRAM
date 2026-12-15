@@ -118,7 +118,11 @@ impl FreezerState {
 
     pub fn freeze_app_by_name(&self, raw_name: &str) -> Result<FreezeConfig, String> {
         let target = normalize_name(raw_name);
-        if target.is_empty() || NEVER_FREEZE.contains(&target.as_str()) {
+        if target.is_empty()
+            || target.starts_with("lntram")
+            || target.starts_with("win-lean")
+            || NEVER_FREEZE.contains(&target.as_str())
+        {
             return Err("Không thể đóng băng tiến trình hệ thống quan trọng này.".to_string());
         }
 
@@ -353,6 +357,8 @@ pub fn spawn_freezer_thread(state: Arc<FreezerState>) {
 
                     for (name, total_bytes) in totals {
                         if total_bytes < 45 * 1024 * 1024
+                            || name.starts_with("lntram")
+                            || name.starts_with("win-lean")
                             || NEVER_FREEZE.contains(&name.as_str())
                             || fg_family.as_deref() == Some(name.as_str())
                             || cfg.exempt.iter().any(|e| e == &name)

@@ -5,13 +5,14 @@ import type {
   BackupInfo,
   CleanRunResult,
   CleanSummary,
+  LiveRamStats,
   StartupAndServices,
   SystemSnapshot,
   TrimResult,
   UpdateCheckResult,
 } from "./types";
 import { bindFreezeAndNetControls, loadFreezeConfig, loadNetworkStatus } from "./freeze_net_ui";
-import { bindGuardControls, loadGuardConfig } from "./guard_ui";
+import { bindGuardControls, loadGuardConfig, updateGuardStatLine } from "./guard_ui";
 import { bindHardwareControls } from "./hw_ui";
 import { applyStaticI18n, getLang, isEn, setLang, t } from "./i18n";
 import { bindPresetBar, bindProcQuickActions } from "./preset_ui";
@@ -24,6 +25,7 @@ import {
   renderCleanSummary,
   renderOverview,
   renderStartupAndServices,
+  updateLiveRamBar,
 } from "./views";
 
 interface ProgressEvent {
@@ -40,6 +42,11 @@ let activeDriveFilter = "ALL";
 let lastSnapshot: SystemSnapshot | null = null;
 let lastRamMb = 0;
 let busy = false;
+let overviewLoaded = false;
+let tweaksLoaded = false;
+let netLoaded = false;
+let servicesLoaded = false;
+let liveTicking = false;
 
 function showNotice(msg: string, kind: "info" | "ok" | "err" = "info"): void {
   const el = $("notice");
@@ -137,6 +144,7 @@ async function loadOverview(): Promise<void> {
   const snap = await invoke<SystemSnapshot>("get_system_snapshot");
   lastSnapshot = snap;
   lastRamMb = snap.ram_used_mb;
+  overviewLoaded = true;
   renderOverview(snap);
   bindProcQuickActions({
     onNotify: showNotice,
@@ -144,6 +152,21 @@ async function loadOverview(): Promise<void> {
     onRefreshOverview: loadOverview,
   });
   await Promise.all([loadGuardConfig(), loadAutostart()]);
+}
+
+async function tickLiveRam(): Promise<void> {
+  if (liveTicking || busy || activeTab !== "overview" || document.hidden || !overviewLoaded) return;
+  liveTicking = true;
+  try {
+    const st = await invoke<LiveRamStats>("get_live_ram_stats");
+    lastRamMb = st.ram_used_mb;
+    updateLiveRamBar(st);
+    updateGuardStatLine(st);
+  } catch {
+    // Ignore transient polling errors
+  } finally {
+    liveTicking = false;
+  }
 }
 
 function bindServiceToggles(): void {
@@ -175,6 +198,7 @@ function bindServiceToggles(): void {
 
 async function loadServices(): Promise<void> {
   const data = await invoke<StartupAndServices>("list_startup_and_services");
+  servicesLoaded = true;
   renderStartupAndServices(data);
   bindStartupDeletes();
   bindServiceToggles();
@@ -186,7 +210,7 @@ async function loadBackup(): Promise<void> {
   bindRestoreButton();
 }
 
-async function loadActiveTab(): Promise<void> {
+async function loadActiveTab(force = false): Promise<void> {
   if (activeTab === "scheduler") {
     try {
       await Promise.all([loadSchedulerConfig(), loadFreezeConfig()]);
@@ -195,20 +219,36 @@ async function loadActiveTab(): Promise<void> {
     }
     return;
   }
-  setProgress(true, t("loading"));
+  const needsSpinner =
+    force ||
+    (activeTab === "overview" && !overviewLoaded) ||
+    (activeTab === "optimizer" && (!tweaksLoaded || !netLoaded)) ||
+    (activeTab === "services" && !servicesLoaded);
+  if (needsSpinner) setProgress(true, t("loading"));
   try {
-    if (activeTab === "overview") await loadOverview();
-    else if (activeTab === "optimizer") {
-      await Promise.all([loadTweaks(), loadNetworkStatus()]);
-    } else if (activeTab === "services") await loadServices();
-    else if (activeTab === "cleaner" && cleanCache) {
+    if (activeTab === "overview") {
+      await loadOverview();
+    } else if (activeTab === "optimizer") {
+      const jobs: Promise<void>[] = [];
+      if (force || !tweaksLoaded) {
+        jobs.push(loadTweaks().then(() => { tweaksLoaded = true; }));
+      }
+      if (force || !netLoaded) {
+        jobs.push(loadNetworkStatus().then(() => { netLoaded = true; }));
+      }
+      if (jobs.length > 0) await Promise.all(jobs);
+    } else if (activeTab === "services") {
+      if (force || !servicesLoaded) await loadServices();
+    } else if (activeTab === "cleaner" && cleanCache) {
       renderCleanSummary(cleanCache, activeDriveFilter);
       bindDriveFilter();
-    } else if (activeTab === "backup") await loadBackup();
+    } else if (activeTab === "backup") {
+      await loadBackup();
+    }
   } catch (err) {
     showNotice(String(err), "err");
   } finally {
-    setProgress(false);
+    if (needsSpinner) setProgress(false);
   }
 }
 
@@ -375,9 +415,9 @@ initTweakControls({
 });
 $("btn-lang").addEventListener("click", () => {
   setLang(getLang() === "vi" ? "en" : "vi");
-  void loadActiveTab();
+  void loadActiveTab(true);
 });
-$("btn-refresh").addEventListener("click", () => void loadActiveTab());
+$("btn-refresh").addEventListener("click", () => void loadActiveTab(true));
 $("btn-trim-light").addEventListener("click", () => void runTrim("light"));
 $("btn-trim-deep").addEventListener("click", () => void runTrim("deep"));
 bindGuardControls(showNotice);
@@ -398,7 +438,7 @@ bindPresetBar({
 bindHardwareControls({
   onNotify: showNotice,
   onProgress: (active, label = "") => setProgress(active, label),
-  onRefresh: () => loadActiveTab(),
+  onRefresh: () => loadActiveTab(true),
 });
 $("btn-check-update").addEventListener("click", () => void checkUpdate());
 $("btn-scan-junk").addEventListener("click", () => void scanJunk());
@@ -409,3 +449,4 @@ $("btn-jump-opt").addEventListener("click", () => {
   document.querySelector<HTMLButtonElement>('.tab[data-tab="optimizer"]')?.click();
 });
 void loadOverview();
+window.setInterval(() => void tickLiveRam(), 2500);

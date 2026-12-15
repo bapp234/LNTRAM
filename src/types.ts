@@ -32,6 +32,18 @@ export interface SystemSnapshot {
   alerts: string[];
 }
 
+export interface LiveRamStats {
+  ram_used_mb: number;
+  ram_total_mb: number;
+  ram_used_pct: number;
+  guard_enabled: boolean;
+  trigger_mode: "threshold" | "timer";
+  threshold_pct: number;
+  cooldown_secs: number;
+  auto_runs: number;
+  last_auto_freed_mb: number;
+}
+
 export interface TweakStatus {
   id: string;
   name: string;

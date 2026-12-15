@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { isEn, t } from "./i18n";
-import type { GuardConfig } from "./types";
+import type { GuardConfig, LiveRamStats } from "./types";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -54,6 +54,27 @@ function syncRamTargetMarker(cfg: GuardConfig): void {
     : `Ngưỡng tự xả Auto-Guard: ${pct}%`;
 }
 
+export function updateGuardStatLine(
+  st: Pick<LiveRamStats, "guard_enabled" | "trigger_mode" | "threshold_pct" | "cooldown_secs" | "auto_runs" | "last_auto_freed_mb">
+): void {
+  const stat = $("guard-stat");
+  if (!st.guard_enabled) {
+    stat.textContent = t("guard_off");
+  } else if (st.auto_runs > 0) {
+    stat.textContent = isEn()
+      ? `Active (${st.auto_runs} runs, last -${st.last_auto_freed_mb.toFixed(0)} MB)`
+      : `Đang bật (đã tự xả ${st.auto_runs} lần, gần nhất -${st.last_auto_freed_mb.toFixed(0)} MB)`;
+  } else if (st.trigger_mode === "timer") {
+    stat.textContent = isEn()
+      ? `Active (every ${formatInterval(st.cooldown_secs)})`
+      : `Đang bật (mỗi ${formatInterval(st.cooldown_secs)})`;
+  } else {
+    stat.textContent = isEn()
+      ? `Active (instant at ≥ ${st.threshold_pct}%)`
+      : `Đang bật (chạm ≥ ${st.threshold_pct}% xả ngay)`;
+  }
+}
+
 function renderGuard(cfg: GuardConfig): void {
   const trigger: "threshold" | "timer" = cfg.trigger_mode === "timer" ? "timer" : "threshold";
   $<HTMLInputElement>("guard-enabled").checked = cfg.enabled;
@@ -70,22 +91,14 @@ function renderGuard(cfg: GuardConfig): void {
   $<HTMLInputElement>("guard-time-val").value = String(useMins ? Math.round(secs / 60) : secs);
   $<HTMLSelectElement>("guard-mode").value = cfg.mode;
 
-  const stat = $("guard-stat");
-  if (!cfg.enabled) {
-    stat.textContent = t("guard_off");
-  } else if (cfg.auto_runs > 0) {
-    stat.textContent = isEn()
-      ? `Active (${cfg.auto_runs} runs, last -${cfg.last_auto_freed_mb.toFixed(0)} MB)`
-      : `Đang bật (đã tự xả ${cfg.auto_runs} lần, gần nhất -${cfg.last_auto_freed_mb.toFixed(0)} MB)`;
-  } else if (trigger === "timer") {
-    stat.textContent = isEn()
-      ? `Active (every ${formatInterval(secs)})`
-      : `Đang bật (mỗi ${formatInterval(secs)})`;
-  } else {
-    stat.textContent = isEn()
-      ? `Active (instant at ≥ ${cfg.threshold_pct}%)`
-      : `Đang bật (chạm ≥ ${cfg.threshold_pct}% xả ngay)`;
-  }
+  updateGuardStatLine({
+    guard_enabled: cfg.enabled,
+    trigger_mode: trigger,
+    threshold_pct: cfg.threshold_pct,
+    cooldown_secs: secs,
+    auto_runs: cfg.auto_runs,
+    last_auto_freed_mb: cfg.last_auto_freed_mb,
+  });
 }
 
 export async function loadGuardConfig(): Promise<void> {

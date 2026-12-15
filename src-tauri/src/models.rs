@@ -38,6 +38,19 @@ pub struct SystemSnapshot {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct LiveRamStats {
+    pub ram_used_mb: f64,
+    pub ram_total_mb: f64,
+    pub ram_used_pct: f64,
+    pub guard_enabled: bool,
+    pub trigger_mode: String,
+    pub threshold_pct: u32,
+    pub cooldown_secs: u32,
+    pub auto_runs: u32,
+    pub last_auto_freed_mb: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct TweakStatus {
     pub id: String,
     pub name: String,

@@ -147,6 +147,10 @@ fn normalize_proc_name(raw: &str) -> String {
     lower.strip_suffix(".exe").unwrap_or(&lower).to_string()
 }
 
+fn is_protected_name(name: &str) -> bool {
+    name.starts_with("lntram") || name.starts_with("win-lean") || PROTECTED_PROCS.contains(&name)
+}
+
 fn fast_refresh_ram(sys: &mut System) {
     sys.refresh_memory_specifics(MemoryRefreshKind::nothing().with_ram());
 }
@@ -155,11 +159,11 @@ fn fast_refresh_proc_mem(sys: &mut System) {
     sys.refresh_processes_specifics(
         ProcessesToUpdate::All,
         true,
-        ProcessRefreshKind::nothing().with_memory(),
+        ProcessRefreshKind::nothing().with_memory().with_cpu(),
     );
 }
 
-fn trim_idle_user_working_sets(sys: &System, min_bytes: u64) -> u32 {
+fn trim_idle_user_working_sets(sys: &System, min_bytes: u64, trim_idle_fg_children: bool) -> u32 {
     let fg_pid = foreground_pid();
     let self_pid = std::process::id();
     let fg_family = if fg_pid > 4 {
@@ -180,12 +184,14 @@ fn trim_idle_user_working_sets(sys: &System, min_bytes: u64) -> u32 {
             continue;
         }
         let name = normalize_proc_name(&proc_info.name().to_string_lossy());
-        if PROTECTED_PROCS.contains(&name.as_str()) {
+        if is_protected_name(&name) {
             continue;
         }
-        // Protect all child/renderer/GPU processes of the active foreground app (Chrome, Edge, VSCode, games)
+        // Protect active foreground app; optionally trim idle (0% CPU) sibling tabs (e.g. hidden Chrome tabs)
         if fg_family.as_deref() == Some(name.as_str()) {
-            continue;
+            if !trim_idle_fg_children || proc_info.cpu_usage() > 0.5 {
+                continue;
+            }
         }
         unsafe {
             let handle = OpenProcess(
@@ -196,8 +202,8 @@ fn trim_idle_user_working_sets(sys: &System, min_bytes: u64) -> u32 {
             if !handle.is_null() {
                 if K32EmptyWorkingSet(handle) != 0 {
                     trimmed += 1;
-                    if trimmed % 8 == 0 {
-                        std::thread::sleep(Duration::from_millis(2));
+                    if trimmed % 12 == 0 {
+                        std::thread::sleep(Duration::from_millis(1));
                     }
                 }
                 CloseHandle(handle);
@@ -207,7 +213,7 @@ fn trim_idle_user_working_sets(sys: &System, min_bytes: u64) -> u32 {
     trimmed
 }
 
-/// Light trim: fast zero-freeze trim of idle background working sets (>=15MB) + low-priority standby purge.
+/// Light trim: trims idle background working sets (>=12MB) + idle hidden sibling tabs + standby cache.
 pub fn trim_light() -> TrimResult {
     ensure_memory_privileges();
     let mut sys = System::new();
@@ -215,8 +221,9 @@ pub fn trim_light() -> TrimResult {
     fast_refresh_proc_mem(&mut sys);
     let before_mb = sys.used_memory() as f64 / (1024.0 * 1024.0);
 
-    let trimmed = trim_idle_user_working_sets(&sys, 15 * 1024 * 1024);
+    let trimmed = trim_idle_user_working_sets(&sys, 12 * 1024 * 1024, true);
     let _ = call_memory_list_cmd(MEMORY_PURGE_LOW_PRIORITY_STANDBY);
+    let _ = call_memory_list_cmd(MEMORY_PURGE_STANDBY_LIST);
 
     fast_refresh_ram(&mut sys);
     let after_mb = sys.used_memory() as f64 / (1024.0 * 1024.0);
@@ -228,8 +235,8 @@ pub fn trim_light() -> TrimResult {
     }
 }
 
-/// Smooth deep trim for Auto-Guard: trims background apps (>=8MB, keeps foreground app & shell smooth)
-/// + purges Standby cache, skipping global working-set wipe & Modified flush that cause micro-freezes.
+/// Smooth deep trim for Auto-Guard: trims background apps & idle sibling tabs (>=6MB)
+/// + purges Standby lists, without global Modified flush that causes SSD freezes.
 pub fn trim_auto_deep() -> TrimResult {
     ensure_memory_privileges();
     let mut sys = System::new();
@@ -237,7 +244,7 @@ pub fn trim_auto_deep() -> TrimResult {
     fast_refresh_proc_mem(&mut sys);
     let before_mb = sys.used_memory() as f64 / (1024.0 * 1024.0);
 
-    let mut steps_ok = trim_idle_user_working_sets(&sys, 8 * 1024 * 1024);
+    let mut steps_ok = trim_idle_user_working_sets(&sys, 6 * 1024 * 1024, true);
     if call_memory_list_cmd(MEMORY_PURGE_LOW_PRIORITY_STANDBY) {
         steps_ok += 1;
     }
@@ -267,7 +274,7 @@ pub fn trim_deep_rammap() -> TrimResult {
         steps_ok += 1;
     } else {
         fast_refresh_proc_mem(&mut sys);
-        steps_ok += trim_idle_user_working_sets(&sys, 8 * 1024 * 1024);
+        steps_ok += trim_idle_user_working_sets(&sys, 8 * 1024 * 1024, true);
     }
     unsafe {
         if SetSystemFileCacheSize(usize::MAX, usize::MAX, 0) != 0 {

@@ -2,6 +2,7 @@ import { isEn, localizeAlert, localizeCleanTarget, localizeTweak, t } from "./i1
 import type {
   BackupInfo,
   CleanSummary,
+  LiveRamStats,
   StartupAndServices,
   SystemSnapshot,
   TweakStatus,
@@ -22,18 +23,20 @@ export function escapeHtml(text: string): string {
   });
 }
 
-export function renderOverview(data: SystemSnapshot): void {
+export function updateLiveRamBar(data: Pick<LiveRamStats, "ram_used_mb" | "ram_total_mb" | "ram_used_pct">): void {
   const usedGb = data.ram_used_mb / 1024;
   const totalGb = data.ram_total_mb / 1024;
-  const hw = data.hardware;
-
   $("kpi-ram").textContent = `${usedGb.toFixed(2)} / ${totalGb.toFixed(2)} GB`;
   $("kpi-ram-pct").textContent = `${data.ram_used_pct.toFixed(0)}%`;
   $("kpi-ram-free").textContent = `${t("ram_free_prefix")} ${(totalGb - usedGb).toFixed(2)} GB`;
-
   const fill = $("ram-bar-fill");
   fill.style.width = `${Math.min(100, data.ram_used_pct).toFixed(1)}%`;
   fill.classList.toggle("high", data.ram_used_pct >= 80);
+}
+
+export function renderOverview(data: SystemSnapshot): void {
+  const hw = data.hardware;
+  updateLiveRamBar(data);
 
   const adminEl = $("admin-state");
   adminEl.className = data.is_admin ? "status-tag ok" : "status-tag warn";
@@ -75,7 +78,8 @@ export function renderOverview(data: SystemSnapshot): void {
   $("proc-count").textContent = `${data.total_processes} ${t("procs_unit")}`;
   $("proc-tbody").innerHTML = data.top_processes
     .map((p) => {
-      const locked = SYS_LOCKED.has(p.name.toLowerCase());
+      const lower = p.name.toLowerCase();
+      const locked = SYS_LOCKED.has(lower) || lower.startsWith("lntram") || lower.startsWith("win-lean");
       const acts = locked
         ? `<span class="muted-label">—</span>`
         : `<div class="proc-acts">

@@ -1,8 +1,105 @@
 use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 use sysinfo::{DiskKind, Disks, MemoryRefreshKind, ProcessRefreshKind, ProcessesToUpdate, System};
 
-use crate::models::{HardwareProfile, ProcessMemInfo, SystemSnapshot};
+use crate::guard::GuardState;
+use crate::models::{HardwareProfile, LiveRamStats, ProcessMemInfo, SystemSnapshot};
 use crate::tweaks::{hw_ops, reg_ops, svc_ops};
+
+struct StaticHw {
+    os_name: String,
+    cpu_name: String,
+    is_hybrid_cpu: bool,
+    gpu_name: String,
+    gpu_kind: String,
+    has_dual_gpu: bool,
+    is_admin: bool,
+}
+
+static STATIC_HW: OnceLock<StaticHw> = OnceLock::new();
+static DISK_CACHE: OnceLock<Mutex<(Instant, String, f64, f64)>> = OnceLock::new();
+
+fn get_static_hw() -> &'static StaticHw {
+    STATIC_HW.get_or_init(|| {
+        let mut sys = System::new();
+        sys.refresh_cpu_list(sysinfo::CpuRefreshKind::everything());
+        let os_name = System::long_os_version().unwrap_or_else(|| "Windows".to_string());
+        let cpu_name = sys
+            .cpus()
+            .first()
+            .map(|c| c.brand().trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "Unknown CPU".to_string());
+        let is_hybrid_cpu = hw_ops::detect_is_hybrid_cpu(&cpu_name, sys.cpus().len());
+        let gpu = hw_ops::detect_gpu_profile();
+        StaticHw {
+            os_name,
+            cpu_name,
+            is_hybrid_cpu,
+            gpu_name: gpu.gpu_name,
+            gpu_kind: gpu.gpu_kind,
+            has_dual_gpu: gpu.has_dual_gpu,
+            is_admin: reg_ops::is_elevated_admin(),
+        }
+    })
+}
+
+fn read_c_disk_cached() -> (String, f64, f64) {
+    let probe = || {
+        let disks = Disks::new_with_refreshed_list();
+        for d in disks.list() {
+            if d.mount_point().to_string_lossy().to_uppercase().starts_with("C:") {
+                let free_gb = d.available_space() as f64 / (1024.0 * 1024.0 * 1024.0);
+                let total_gb = d.total_space() as f64 / (1024.0 * 1024.0 * 1024.0);
+                let dtype = match d.kind() {
+                    DiskKind::HDD => "HDD",
+                    DiskKind::SSD => "SSD",
+                    _ => "Unknown",
+                };
+                return (dtype.to_string(), free_gb, total_gb);
+            }
+        }
+        ("SSD".to_string(), 0.0, 0.0)
+    };
+    let cell = DISK_CACHE.get_or_init(|| {
+        let (dt, f, t) = probe();
+        Mutex::new((Instant::now(), dt, f, t))
+    });
+    if let Ok(mut guard) = cell.lock() {
+        if guard.0.elapsed() >= Duration::from_secs(30) {
+            let (dt, f, t) = probe();
+            *guard = (Instant::now(), dt, f, t);
+        }
+        return (guard.1.clone(), guard.2, guard.3);
+    }
+    probe()
+}
+
+/// Ultra-light (< 1ms) RAM + Auto-Guard ticker for live Overview updates.
+pub fn read_live_ram_stats(guard: &GuardState) -> LiveRamStats {
+    let mut sys = System::new();
+    sys.refresh_memory_specifics(MemoryRefreshKind::nothing().with_ram());
+    let ram_used_mb = sys.used_memory() as f64 / (1024.0 * 1024.0);
+    let ram_total_mb = sys.total_memory() as f64 / (1024.0 * 1024.0);
+    let ram_used_pct = if ram_total_mb > 0.0 {
+        (ram_used_mb / ram_total_mb) * 100.0
+    } else {
+        0.0
+    };
+    let cfg = guard.get_config();
+    LiveRamStats {
+        ram_used_mb,
+        ram_total_mb,
+        ram_used_pct,
+        guard_enabled: cfg.enabled,
+        trigger_mode: cfg.trigger_mode.clone(),
+        threshold_pct: cfg.threshold_pct,
+        cooldown_secs: cfg.effective_cooldown_secs(),
+        auto_runs: cfg.auto_runs,
+        last_auto_freed_mb: cfg.last_auto_freed_mb,
+    }
+}
 
 pub fn build_system_snapshot() -> SystemSnapshot {
     let mut sys = System::new();
@@ -14,7 +111,8 @@ pub fn build_system_snapshot() -> SystemSnapshot {
         0.0
     };
 
-    let hardware = collect_hardware_profile(&mut sys);
+    let static_hw = get_static_hw();
+    let hardware = collect_hardware_profile(static_hw);
     let total_gb = ram_total_mb / 1024.0;
     let alerts = compute_health_alerts(total_gb, ram_used_pct, has_mem_comp, &hardware);
 
@@ -23,7 +121,7 @@ pub fn build_system_snapshot() -> SystemSnapshot {
         ram_total_mb,
         ram_used_pct,
         total_processes,
-        is_admin: reg_ops::is_elevated_admin(),
+        is_admin: static_hw.is_admin,
         app_version: env!("CARGO_PKG_VERSION").to_string(),
         hardware,
         top_processes,
@@ -133,50 +231,25 @@ fn compute_health_alerts(
     alerts
 }
 
-/// Pure-Rust hardware probe (< 15ms, zero PowerShell spawn).
-fn collect_hardware_profile(sys: &mut System) -> HardwareProfile {
-    sys.refresh_cpu_list(sysinfo::CpuRefreshKind::everything());
-    let os_name = System::long_os_version().unwrap_or_else(|| "Windows".to_string());
-    let cpu_name = sys
-        .cpus()
-        .first()
-        .map(|c| c.brand().trim().to_string())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "Unknown CPU".to_string());
-    let is_hybrid_cpu = hw_ops::detect_is_hybrid_cpu(&cpu_name, sys.cpus().len());
-    let gpu = hw_ops::detect_gpu_profile();
+/// Cached hardware + pure-Registry status probe (< 0.5ms, zero child-process spawn).
+fn collect_hardware_profile(static_hw: &StaticHw) -> HardwareProfile {
     let power_mode = hw_ops::read_saved_power_mode();
-
-    let disks = Disks::new_with_refreshed_list();
-    let (mut c_free_gb, mut c_total_gb) = (0.0, 0.0);
-    let mut disk_type = "SSD".to_string();
-    for d in disks.list() {
-        if d.mount_point().to_string_lossy().to_uppercase().starts_with("C:") {
-            c_free_gb = d.available_space() as f64 / (1024.0 * 1024.0 * 1024.0);
-            c_total_gb = d.total_space() as f64 / (1024.0 * 1024.0 * 1024.0);
-            disk_type = match d.kind() {
-                DiskKind::HDD => "HDD".to_string(),
-                DiskKind::SSD => "SSD".to_string(),
-                _ => "Unknown".to_string(),
-            };
-            break;
-        }
-    }
+    let (disk_type, c_free_gb, c_total_gb) = read_c_disk_cached();
 
     let hvci_enabled = reg_ops::read_dword(
         "HKLM",
         r"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity",
         "Enabled",
     ) == Some(1);
-    let sysmain_running = svc_ops::list_running_service_names().contains("sysmain");
+    let sysmain_running = svc_ops::read_service_start_type("SysMain").eq_ignore_ascii_case("Auto");
 
     HardwareProfile {
-        os_name,
-        cpu_name,
-        is_hybrid_cpu,
-        gpu_name: gpu.gpu_name,
-        gpu_kind: gpu.gpu_kind,
-        has_dual_gpu: gpu.has_dual_gpu,
+        os_name: static_hw.os_name.clone(),
+        cpu_name: static_hw.cpu_name.clone(),
+        is_hybrid_cpu: static_hw.is_hybrid_cpu,
+        gpu_name: static_hw.gpu_name.clone(),
+        gpu_kind: static_hw.gpu_kind.clone(),
+        has_dual_gpu: static_hw.has_dual_gpu,
         power_mode,
         ram_slots: 0,
         disk_type,

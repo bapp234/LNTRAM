@@ -1,16 +1,27 @@
 use std::os::windows::process::CommandExt;
 use std::process::Command;
+use std::sync::atomic::{AtomicU8, Ordering};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const TASK_NAME: &str = "LNTRAM_AutoStart";
 
-/// Checks whether the elevated ONLOGON Task Scheduler entry exists.
+// 0 = uncached, 1 = false, 2 = true
+static AUTOSTART_CACHE: AtomicU8 = AtomicU8::new(0);
+
+/// Checks whether the elevated ONLOGON Task Scheduler entry exists (cached after first check).
 pub fn is_autostart_enabled() -> bool {
+    match AUTOSTART_CACHE.load(Ordering::Relaxed) {
+        1 => return false,
+        2 => return true,
+        _ => {}
+    }
     let out = Command::new("schtasks")
         .args(["/Query", "/TN", TASK_NAME])
         .creation_flags(CREATE_NO_WINDOW)
         .output();
-    matches!(out, Ok(o) if o.status.success())
+    let enabled = matches!(out, Ok(o) if o.status.success());
+    AUTOSTART_CACHE.store(if enabled { 2 } else { 1 }, Ordering::Relaxed);
+    enabled
 }
 
 /// Creates or removes a Windows Task Scheduler ONLOGON task with `/RL HIGHEST`
@@ -21,6 +32,7 @@ pub fn set_autostart(enable: bool) -> Result<bool, String> {
             .args(["/Delete", "/TN", TASK_NAME, "/F"])
             .creation_flags(CREATE_NO_WINDOW)
             .output();
+        AUTOSTART_CACHE.store(1, Ordering::Relaxed);
         return Ok(false);
     }
 
@@ -54,5 +66,6 @@ pub fn set_autostart(enable: bool) -> Result<bool, String> {
             err
         });
     }
+    AUTOSTART_CACHE.store(2, Ordering::Relaxed);
     Ok(true)
 }

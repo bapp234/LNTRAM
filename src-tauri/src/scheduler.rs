@@ -258,7 +258,7 @@ pub fn spawn_scheduler_thread(state: Arc<SchedulerState>) {
                     protected_once = false;
                     state.restore_all_now();
                 }
-                std::thread::sleep(Duration::from_secs(2));
+                std::thread::sleep(Duration::from_secs(3));
                 continue;
             }
             let cfg = state.get_config();
@@ -366,7 +366,9 @@ pub fn spawn_scheduler_thread(state: Arc<SchedulerState>) {
                     continue;
                 }
                 let name = normalize_name(&info.name().to_string_lossy());
-                if CRITICAL_PROCS.contains(&name.as_str())
+                if name.starts_with("lntram")
+                    || name.starts_with("win-lean")
+                    || CRITICAL_PROCS.contains(&name.as_str())
                     || fg_family.as_deref() == Some(name.as_str())
                     || active_boost.as_deref() == Some(name.as_str())
                     || cfg.whitelist.iter().any(|w| w == &name)
@@ -439,7 +441,7 @@ pub fn spawn_scheduler_thread(state: Arc<SchedulerState>) {
                 cur.active_boost_app = active_boost.clone();
             }
 
-            std::thread::sleep(Duration::from_secs(2));
+            std::thread::sleep(Duration::from_secs(3));
         }
     });
 }

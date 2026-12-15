@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::os::windows::process::CommandExt;
 use std::process::Command;
+use std::sync::{Mutex, OnceLock};
 use winreg::enums::*;
 use winreg::RegKey;
 
@@ -9,6 +10,7 @@ use crate::tweaks::oem_scanner;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const SERVICES_ROOT: &str = r"SYSTEM\CurrentControlSet\Services";
+static HV_CACHE: OnceLock<Mutex<Option<String>>> = OnceLock::new();
 
 /// Reads service Start type directly from Registry (< 0.1ms, zero PowerShell spawn).
 pub fn read_service_start_type(name: &str) -> String {
@@ -127,6 +129,13 @@ pub fn restore_service(entry: &ServiceBackupEntry) -> Result<(), String> {
 }
 
 pub fn read_hypervisor_launch_type() -> String {
+    let cell = HV_CACHE.get_or_init(|| Mutex::new(None));
+    if let Ok(guard) = cell.lock() {
+        if let Some(cached) = guard.as_ref() {
+            return cached.clone();
+        }
+    }
+    let mut result = "Auto".to_string();
     let out = Command::new("bcdedit")
         .args(["/enum", "{current}"])
         .creation_flags(CREATE_NO_WINDOW)
@@ -137,12 +146,16 @@ pub fn read_hypervisor_launch_type() -> String {
             let trimmed = line.trim();
             if trimmed.to_lowercase().starts_with("hypervisorlaunchtype") {
                 if let Some(val) = trimmed.split_whitespace().last() {
-                    return val.to_string();
+                    result = val.to_string();
+                    break;
                 }
             }
         }
     }
-    "Auto".to_string()
+    if let Ok(mut guard) = cell.lock() {
+        *guard = Some(result.clone());
+    }
+    result
 }
 
 pub fn set_hypervisor_launch_type(mode: &str) -> Result<(), String> {
@@ -157,6 +170,10 @@ pub fn set_hypervisor_launch_type(mode: &str) -> Result<(), String> {
         .map_err(|e| format!("bcdedit: {e}"))?;
     if !out.status.success() {
         return Err("bcdedit thất bại (cần quyền Admin).".to_string());
+    }
+    let cell = HV_CACHE.get_or_init(|| Mutex::new(None));
+    if let Ok(mut guard) = cell.lock() {
+        *guard = Some(if clean == "off" { "Off" } else { "Auto" }.to_string());
     }
     Ok(())
 }

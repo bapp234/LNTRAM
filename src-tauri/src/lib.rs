@@ -22,8 +22,8 @@ use freezer::FreezerState;
 use guard::GuardState;
 use models::{
     ApplyResult, BackupInfo, CleanRunResult, CleanSummary, DiskMapResult, FreezeConfig, GuardConfig,
-    NetworkStatus, SchedulerConfig, StartupAndServices, SystemSnapshot, TrimResult, TweakStatus,
-    UpdateCheckResult, UwpAppItem, UwpRemoveResult,
+    LiveRamStats, NetworkStatus, SchedulerConfig, StartupAndServices, SystemSnapshot, TrimResult,
+    TweakStatus, UpdateCheckResult, UwpAppItem, UwpRemoveResult,
 };
 use scheduler::SchedulerState;
 use tauri::{Manager, RunEvent, State};
@@ -31,6 +31,14 @@ use tauri::{Manager, RunEvent, State};
 #[tauri::command]
 async fn get_system_snapshot() -> Result<SystemSnapshot, String> {
     tauri::async_runtime::spawn_blocking(telemetry::build_system_snapshot)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn get_live_ram_stats(state: State<'_, Arc<GuardState>>) -> Result<LiveRamStats, String> {
+    let st = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || telemetry::read_live_ram_stats(&st))
         .await
         .map_err(|e| e.to_string())
 }
@@ -446,6 +454,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_system_snapshot,
+            get_live_ram_stats,
             list_tweaks,
             apply_tweaks,
             revert_single_tweak,

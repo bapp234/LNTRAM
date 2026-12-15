@@ -227,12 +227,14 @@ fn refresh_tray_once(app: &AppHandle) {
 }
 
 /// Pure-Rust monitor thread: polls RAM every 1.5s, updates tray icon on % change,
-/// and triggers smooth fast-react Auto-Guard (with emergency panic bypass at >=88% or sudden spike).
+/// and triggers instant RAM-threshold trim with adaptive anti-thrash backoff (zero disk spam).
 pub fn spawn_guard_thread(app: AppHandle, state: Arc<GuardState>) {
     std::thread::spawn(move || {
         let mut sys = System::new();
         let mut last_run: Option<Instant> = None;
         let mut last_pct: u32 = 999;
+        let mut floor_pct_after_trim: u32 = 0;
+        let mut backoff_secs: u64 = 15;
         let mut seen_rev: u64 = state.config_rev.load(Ordering::SeqCst);
 
         loop {
@@ -245,6 +247,8 @@ pub fn spawn_guard_thread(app: AppHandle, state: Arc<GuardState>) {
             if cur_rev != seen_rev {
                 seen_rev = cur_rev;
                 last_run = None;
+                floor_pct_after_trim = 0;
+                backoff_secs = 15;
             }
 
             sys.refresh_memory_specifics(MemoryRefreshKind::nothing().with_ram());
@@ -281,17 +285,22 @@ pub fn spawn_guard_thread(app: AppHandle, state: Arc<GuardState>) {
                     }
                 }
             } else {
-                // RAM % mode: trim IMMEDIATELY upon hitting threshold (no user cooldown delay).
-                // Internal 10s anti-thrash guard only if RAM stayed continuously >= threshold;
-                // resets to 3s the moment RAM drops below threshold.
+                // RAM % mode: trim IMMEDIATELY when crossing >= threshold_pct.
+                // If RAM drops below threshold, re-arm immediately; if RAM stays above threshold
+                // (e.g. open apps physically need more), adapt backoff (20s -> 60s) unless RAM climbs +5%.
                 if pct < cfg.threshold_pct {
                     if prev_pct >= cfg.threshold_pct {
                         last_run = None;
+                        floor_pct_after_trim = 0;
+                        backoff_secs = 15;
                     }
                     continue;
                 }
                 if let Some(prev) = last_run {
-                    if prev.elapsed() < Duration::from_secs(10) {
+                    let climbed_again =
+                        floor_pct_after_trim > 0 && pct >= floor_pct_after_trim.saturating_add(5);
+                    let wait = if climbed_again { 10 } else { backoff_secs };
+                    if prev.elapsed() < Duration::from_secs(wait) {
                         continue;
                     }
                 }
@@ -303,13 +312,22 @@ pub fn spawn_guard_thread(app: AppHandle, state: Arc<GuardState>) {
                 ram_trim::trim_light()
             };
             last_run = Some(Instant::now());
-            if let Ok(mut guard) = state.config.lock() {
-                guard.auto_runs += 1;
-                guard.last_auto_freed_mb = res.freed_mb;
-                let _ = save_config(&guard);
-            }
             let (new_pct, _, _) = refresh_tray_with(&app, &mut sys);
             last_pct = new_pct;
+            floor_pct_after_trim = new_pct;
+            backoff_secs = if new_pct < cfg.threshold_pct {
+                15
+            } else if res.freed_mb >= 120.0 {
+                20
+            } else {
+                60
+            };
+
+            // Keep live stats in memory without hammering SSD with JSON writes every cycle
+            if let Ok(mut guard) = state.config.lock() {
+                guard.auto_runs = guard.auto_runs.saturating_add(1);
+                guard.last_auto_freed_mb = res.freed_mb;
+            }
         }
     });
 }
