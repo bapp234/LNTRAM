@@ -1,5 +1,6 @@
 mod bloat_uwp;
 mod cleaner;
+mod diagnostics;
 mod disk_map;
 mod freezer;
 mod guard;
@@ -21,12 +22,19 @@ use std::sync::Arc;
 use freezer::FreezerState;
 use guard::GuardState;
 use models::{
-    ApplyResult, BackupInfo, CleanRunResult, CleanSummary, DiskMapResult, FreezeConfig, GuardConfig,
-    LiveRamStats, NetworkStatus, SchedulerConfig, StartupAndServices, SystemSnapshot, TrimResult,
-    TweakStatus, UpdateCheckResult, UwpAppItem, UwpRemoveResult,
+    ApplyResult, BackupInfo, CleanRunResult, CleanSummary, DiagnosticReport, DiskMapResult,
+    FreezeConfig, GuardConfig, LiveRamStats, NetworkStatus, SchedulerConfig, StartupAndServices,
+    SystemSnapshot, TrimResult, TweakStatus, UpdateCheckResult, UwpAppItem, UwpRemoveResult,
 };
 use scheduler::SchedulerState;
 use tauri::{Manager, RunEvent, State};
+
+#[tauri::command]
+async fn run_system_diagnostics() -> Result<DiagnosticReport, String> {
+    tauri::async_runtime::spawn_blocking(diagnostics::run_system_diagnostics)
+        .await
+        .map_err(|e| e.to_string())
+}
 
 #[tauri::command]
 async fn get_system_snapshot() -> Result<SystemSnapshot, String> {
@@ -453,6 +461,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            run_system_diagnostics,
             get_system_snapshot,
             get_live_ram_stats,
             list_tweaks,

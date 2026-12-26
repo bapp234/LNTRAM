@@ -409,3 +409,38 @@ pub struct UwpRemoveResult {
     pub removed: Vec<String>,
     pub failed: Vec<String>,
 }
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DiagnosticIssue {
+    pub id: String,
+    pub category: String,
+    pub severity: String, // "critical" | "warning" | "ok"
+    pub title: String,
+    pub detail: String,
+    pub recommendation: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ProcessBottleneck {
+    pub name: String,
+    pub count: u32,
+    pub memory_mb: f64,
+    pub cpu_pct: f32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DiagnosticReport {
+    pub scanned_at_ms: u64,
+    pub health_score: u32,
+    pub ram_used_mb: f64,
+    pub ram_total_mb: f64,
+    pub ram_used_pct: f64,
+    pub cpu_avg_pct: f32,
+    pub disk_type: String,
+    pub c_free_gb: f64,
+    pub total_processes: usize,
+    pub startup_count: usize,
+    pub is_admin: bool,
+    pub issues: Vec<DiagnosticIssue>,
+    pub top_processes: Vec<ProcessBottleneck>,
+}

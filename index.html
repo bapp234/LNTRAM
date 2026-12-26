@@ -3,481 +3,139 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LNTRAM</title>
+  <title>LNTRAM — Chẩn đoán &amp; Tối ưu hệ thống</title>
   <link rel="stylesheet" href="/src/styles.css" />
-  <link rel="stylesheet" href="/src/styles_v06.css" />
 </head>
 <body>
-  <div class="shell">
-    <header class="header">
-      <div class="header-left">
-        <span class="app-mark">LNTRAM</span>
-        <nav class="tabs" role="tablist">
-          <button class="tab active" data-tab="overview" data-i18n="tab_overview">Tổng quan</button>
-          <button class="tab" data-tab="optimizer" data-i18n="tab_optimizer">Tối ưu</button>
-          <button class="tab" data-tab="scheduler" data-i18n="tab_scheduler">CPU &amp; Freeze</button>
-          <button class="tab" data-tab="services" data-i18n="tab_services">App khởi động</button>
-          <button class="tab" data-tab="cleaner" data-i18n="tab_cleaner">Dọn ổ đĩa</button>
-          <button class="tab" data-tab="backup" data-i18n="tab_backup">Khôi phục</button>
-        </nav>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <div>
+          <div class="brand-name">LNTRAM</div>
+          <div class="brand-sub">v0.8 · Diagnostic Core</div>
+        </div>
       </div>
-      <div class="header-right">
-        <span id="app-ver" class="status-tag tabular">v0.7.0</span>
-        <span id="admin-state" class="status-tag" data-i18n="checking">Đang kiểm tra</span>
-        <button id="btn-admin" class="btn subtle hidden" data-i18n="btn_admin">Chạy quyền Admin</button>
-        <button id="btn-lang" class="btn subtle sm" title="Switch language">EN</button>
-        <button id="btn-refresh" class="btn" data-i18n="btn_refresh">Làm mới</button>
+
+      <nav class="nav" role="tablist">
+        <button class="nav-item active" data-view="scan">
+          <span class="nav-icon">◎</span>
+          <span>Quét chẩn đoán</span>
+        </button>
+        <button class="nav-item" data-view="optimize">
+          <span class="nav-icon">⚡</span>
+          <span>RAM &amp; CPU</span>
+        </button>
+        <button class="nav-item" data-view="network">
+          <span class="nav-icon">◈</span>
+          <span>Wi-Fi &amp; VPN</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="admin-badge" class="pill">Đang kiểm tra...</div>
+        <button id="btn-admin" class="btn ghost sm hidden">Chạy quyền Admin</button>
       </div>
-    </header>
+    </aside>
 
-    <div id="progress-wrap" class="progress-wrap hidden">
-      <div class="progress-track">
-        <div id="progress-fill" class="progress-fill indeterminate"></div>
-      </div>
-      <div id="progress-text" class="progress-text">Đang xử lý...</div>
-    </div>
+    <main class="content">
+      <!-- Màn hình đầu tiên: Quét chẩn đoán -->
+      <section id="view-scan" class="view active">
+        <header class="hero-card">
+          <div class="hero-left">
+            <h1>Quét nguyên nhân đơ lag &amp; ngốn RAM</h1>
+            <p class="muted">
+              Đo mẫu trực tiếp RAM, CPU, ổ đĩa C: và ứng dụng khởi động trong ~1 giây để chỉ đích danh thủ phạm gây chậm máy.
+            </p>
+          </div>
+          <div class="hero-right">
+            <div class="score-box">
+              <div id="health-score" class="score-value tabular">--</div>
+              <div class="score-label">Điểm sức khỏe</div>
+            </div>
+            <button id="btn-scan" class="btn primary lg">Quét ngay</button>
+          </div>
+        </header>
 
-    <div id="notice" class="notice hidden"></div>
+        <div id="scan-status" class="status-banner hidden"></div>
 
-    <main class="main">
-      <section id="tab-overview" class="view active">
-        <div class="guide-strip">
-          <span class="guide-step"><b class="step-dot">1</b><span data-i18n="g_step1">Chọn 1-Click</span></span>
-          <span class="guide-arr">→</span>
-          <button type="button" id="btn-jump-opt" class="guide-step clickable"><b class="step-dot">2</b><span data-i18n="g_step2">Tối ưu: Áp dụng Cân bằng</span></button>
-          <span class="guide-arr">→</span>
-          <span class="guide-step"><b class="step-dot">3</b><span data-i18n="g_step3">Bật Chạy cùng Windows</span></span>
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">RAM đang dùng</div>
+            <div id="kpi-ram" class="kpi-value tabular">--</div>
+            <div id="kpi-ram-sub" class="kpi-sub tabular">Chưa quét</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Tải CPU (mẫu đo)</div>
+            <div id="kpi-cpu" class="kpi-value tabular">--%</div>
+            <div id="kpi-cpu-sub" class="kpi-sub">Đo delta 1 giây</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Ổ đĩa C:</div>
+            <div id="kpi-disk" class="kpi-value tabular">--</div>
+            <div id="kpi-disk-sub" class="kpi-sub">Pagefile &amp; I/O</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Tiến trình / Startup</div>
+            <div id="kpi-procs" class="kpi-value tabular">--</div>
+            <div id="kpi-procs-sub" class="kpi-sub">App chạy nền</div>
+          </div>
         </div>
 
-        <div class="ram-panel">
-          <div class="ram-row">
-            <div>
-              <div class="muted-label" data-i18n="mem_in_use">Bộ nhớ đang dùng</div>
-              <div id="kpi-ram" class="ram-figure tabular">-- / -- GB</div>
-            </div>
-            <div class="ram-actions">
-              <div class="ram-right">
-                <div id="kpi-ram-pct" class="ram-pct tabular">--%</div>
-                <div id="kpi-ram-free" class="muted-label tabular">-- GB</div>
-              </div>
-              <button id="btn-trim-light" class="btn" data-i18n="btn_trim_light">Giải phóng nhẹ</button>
-              <button id="btn-trim-deep" class="btn primary" data-i18n="btn_trim_deep">Xả sâu (RAMMap)</button>
-            </div>
-          </div>
-          <div class="meter-track">
-            <div id="ram-bar-fill" class="meter-fill" style="width: 0%"></div>
-            <div id="ram-bar-target" class="meter-mark" title="Ngưỡng tự xả Auto-Guard"></div>
-          </div>
-          <div class="guard-bar">
-            <div class="guard-toggles-row">
-              <label class="guard-toggle">
-                <input id="guard-enabled" type="checkbox" />
-                <span data-i18n="guard_label">Auto-Guard (Khay hệ thống, tắt WebView2 ~6 MB)</span>
-              </label>
-              <label class="guard-toggle">
-                <input id="opt-autostart" type="checkbox" />
-                <span data-i18n="opt_autostart">Chạy cùng Windows (ẩn khay)</span>
-              </label>
-            </div>
-            <div class="guard-controls">
-              <label class="guard-field">
-                <span data-i18n="guard_trigger">Kiểu</span>
-                <select id="guard-trigger" class="sel">
-                  <option value="threshold" selected data-i18n="trig_ram">Theo mức RAM</option>
-                  <option value="timer" data-i18n="trig_timer">Theo thời gian</option>
-                </select>
-              </label>
-              <label id="guard-threshold-wrap" class="guard-field">
-                <span data-i18n="guard_threshold">Ngưỡng</span>
-                <span class="inp-unit">
-                  <input id="guard-threshold" class="inp-num tabular" type="number" min="0" max="100" step="1" value="80" inputmode="numeric" list="ram-presets" />
-                  <span>%</span>
-                </span>
-                <datalist id="ram-presets">
-                  <option value="50"></option>
-                  <option value="60"></option>
-                  <option value="70"></option>
-                  <option value="75"></option>
-                  <option value="80"></option>
-                  <option value="85"></option>
-                  <option value="90"></option>
-                  <option value="95"></option>
-                </datalist>
-              </label>
-              <label id="guard-time-wrap" class="guard-field hidden">
-                <span data-i18n="guard_interval">Lặp</span>
-                <span class="inp-pair">
-                  <input id="guard-time-val" class="inp-num tabular" type="number" min="1" max="60" step="1" value="1" inputmode="numeric" list="time-presets" />
-                  <select id="guard-time-unit" class="sel">
-                    <option value="s" data-i18n="sec_unit">giây</option>
-                    <option value="m" selected data-i18n="min_unit">phút</option>
-                  </select>
-                </span>
-                <datalist id="time-presets"></datalist>
-              </label>
-              <label class="guard-field">
-                <span data-i18n="guard_mode">Mức</span>
-                <select id="guard-mode" class="sel">
-                  <option value="light" selected data-i18n="mode_light">Nhẹ</option>
-                  <option value="deep" data-i18n="mode_deep">Xả sâu</option>
-                </select>
-              </label>
-              <span id="guard-stat" class="muted-label tabular" data-i18n="guard_off">Đang tắt (0 MB nền)</span>
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Nguyên nhân phát hiện được</h2>
+            <div id="severity-filters" class="filter-group">
+              <button class="filter-btn active" data-sev="all">Tất cả</button>
+              <button class="filter-btn" data-sev="critical">Nghiêm trọng</button>
+              <button class="filter-btn" data-sev="warning">Cảnh báo</button>
             </div>
           </div>
-          <div class="hw-strip">
-            <div class="hw-item"><span class="hw-k" data-i18n="hw_os">Hệ điều hành</span><span id="hw-os" class="hw-v">--</span></div>
-            <div class="hw-item"><span class="hw-k" data-i18n="hw_gpu">Đồ họa / GPU</span><span id="hw-gpu" class="hw-v">--</span></div>
-            <div class="hw-item"><span class="hw-k" data-i18n="hw_disk">Ổ đĩa C:</span><span id="hw-disk" class="hw-v tabular">--</span></div>
-            <div class="hw-item">
-              <span class="hw-k" data-i18n="hw_power">Chế độ CPU / Nhiệt</span>
-              <select id="hw-power-mode" class="sel hw-sel">
-                <option value="default" data-i18n="pwr_default">Mặc định</option>
-                <option value="igpu_balance" data-i18n="pwr_igpu">Cân bằng iGPU</option>
-                <option value="performance" data-i18n="pwr_perf">Hiệu năng</option>
-                <option value="cool" data-i18n="pwr_cool">Mát máy (tắt Boost)</option>
-              </select>
-            </div>
-            <div class="hw-item"><span class="hw-k">HVCI / SysMain</span><span id="hw-flags" class="hw-v">--</span></div>
+          <div id="issues-list" class="issues-list">
+            <div class="empty-state">Bấm <strong>Quét ngay</strong> để bắt đầu chẩn đoán hệ thống.</div>
           </div>
         </div>
 
-        <div id="scenario-bar" class="preset-strip">
-          <span class="muted-label" data-i18n="preset_label">Chế độ 1-Click</span>
-          <div class="preset-btns">
-            <button class="btn sm preset-btn" data-preset="office"><span data-i18n="pre_office">Văn phòng / Mát máy</span> <span class="rec-tag" data-i18n="tag_rec">★ Khuyên</span></button>
-            <button class="btn sm preset-btn" data-preset="multitask" data-i18n="pre_multi">Đa nhiệm</button>
-            <button class="btn sm preset-btn" data-preset="gaming" data-i18n="pre_gaming">Gaming</button>
-            <button class="btn sm preset-btn" data-preset="battery" data-i18n="pre_battery">Tiết kiệm Pin</button>
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Top tiến trình ngốn RAM &amp; CPU</h2>
+            <span id="scan-time" class="muted tabular">--</span>
           </div>
-        </div>
-
-        <div id="alerts-section" class="block hidden">
-          <div class="block-head" data-i18n="hw_alerts">Lưu ý phần cứng</div>
-          <ul id="alerts-list" class="alert-list"></ul>
-        </div>
-
-        <div class="block">
-          <div class="block-head">
-            <span data-i18n="top_apps">Ứng dụng dùng nhiều RAM</span>
-            <span id="proc-count" class="muted-label tabular">--</span>
-          </div>
-          <table class="table">
-            <thead>
-              <tr>
-                <th data-i18n="col_app">Ứng dụng</th>
-                <th class="num" data-i18n="col_procs">Tiến trình</th>
-                <th class="num" data-i18n="col_mem">Bộ nhớ</th>
-                <th class="num" data-i18n="col_quick">Thao tác nhanh</th>
-              </tr>
-            </thead>
-            <tbody id="proc-tbody">
-              <tr><td colspan="4" class="skeleton-cell"><div class="skel"></div></td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section id="tab-optimizer" class="view">
-        <div class="toolbar">
-          <div class="segmented">
-            <button class="seg-btn" data-profile="safe" data-i18n="prof_safe">An toàn</button>
-            <button class="seg-btn" data-profile="multitask_8gb"><span data-i18n="prof_multi">Cân bằng</span> <span class="rec-tag">★</span></button>
-            <button class="seg-btn" data-profile="full_3gb" data-i18n="prof_full">Hiệu năng tối đa</button>
-          </div>
-          <div class="toolbar-right">
-            <button id="btn-widgets" class="btn subtle" data-i18n="btn_widgets">Tắt Widgets</button>
-            <span id="est-saving" class="saving-text tabular">0 MB</span>
-            <button id="btn-apply" class="btn primary" data-i18n="btn_apply">Áp dụng</button>
-          </div>
-        </div>
-
-        <div id="tweak-cat-bar" class="cat-bar">
-          <button class="cat-pill active" data-cat="ALL" data-i18n="cat_all">Tất cả</button>
-          <button class="cat-pill" data-cat="ram_sys" data-i18n="cat_ram_sys">RAM &amp; Hệ thống</button>
-          <button class="cat-pill" data-cat="gpu_vram" data-i18n="cat_gpu_vram">iGPU &amp; VRAM</button>
-          <button class="cat-pill" data-cat="cpu_disk" data-i18n="cat_cpu_disk">CPU &amp; Ổ đĩa</button>
-          <button class="cat-pill" data-cat="advanced" data-i18n="cat_advanced">Nâng cao</button>
-        </div>
-
-        <div class="net-bar">
-          <div class="net-meta">
-            <strong data-i18n="net_title">Mạng &amp; DNS nhanh</strong>
-            <span id="net-adapter" class="chip">Wi-Fi</span>
-            <span id="net-dns-cur" class="muted-label tabular">--</span>
-          </div>
-          <div class="guard-controls">
-            <label class="guard-field">
-              <span>DNS</span>
-              <select id="net-dns-preset" class="sel">
-                <option value="dhcp" data-i18n="dns_dhcp">Mặc định (ISP)</option>
-                <option value="cloudflare">Cloudflare (1.1.1.1)</option>
-                <option value="google">Google (8.8.8.8)</option>
-                <option value="quad9">Quad9 (9.9.9.9)</option>
-              </select>
-            </label>
-            <label class="guard-toggle">
-              <input id="net-tcp-nodelay" type="checkbox" />
-              <span>TCPNoDelay</span>
-            </label>
-            <button id="btn-flush-dns" class="btn subtle sm">Flush DNS</button>
-          </div>
-        </div>
-
-        <div id="tweaks-list" class="tweak-groups">
-          <div class="skeleton-cell"><div class="skel"></div></div>
-        </div>
-      </section>
-
-      <section id="tab-scheduler" class="view">
-        <div class="ram-panel">
-          <div class="sched-head-row">
-            <label class="guard-toggle">
-              <input id="sched-enabled" type="checkbox" />
-              <span data-i18n="sched_master">Smart CPU Scheduler (Tự động ưu tiên cửa sổ đang dùng, ~0% CPU)</span>
-            </label>
-            <span id="sched-state-badge" class="chip" data-i18n="state_off">Đã tắt</span>
-          </div>
-          <div class="sched-kpi-grid">
-            <div class="backup-box"><div class="muted-label" data-i18n="sched_k_bg">App nền đang kiểm soát</div><div id="sched-throttled" class="sched-val tabular">0</div></div>
-            <div class="backup-box"><div class="muted-label" data-i18n="sched_k_spike">Chặn giật CPU (ProBalance)</div><div id="sched-spikes" class="sched-val tabular">0</div></div>
-            <div class="backup-box"><div class="muted-label" data-i18n="sched_k_hybrid">CPU Hybrid (P+E Core)</div><div id="sched-hybrid" class="sched-val tabular">--</div></div>
-            <div class="backup-box"><div class="muted-label" data-i18n="sched_k_boost">Auto Game / Heavy Mode</div><div id="sched-boost-stat" class="sched-val">--</div></div>
-          </div>
-        </div>
-
-        <div class="block">
-          <div class="block-head" data-i18n="sched_engines">Các cơ chế thời gian thực (tự trả về gốc khi tắt app)</div>
-          <label class="tweak-row">
-            <div class="tweak-left">
-              <input id="sched-eco-qos" type="checkbox" checked />
-              <div>
-                <div class="tweak-title"><span data-i18n="sched_eco_t">Auto-EcoQoS + I/O Very Low cho app nền</span> <span class="rec-tag" data-i18n="tag_rec">★ Khuyên</span></div>
-                <div class="tweak-sub" data-i18n="sched_eco_d">Hạ ưu tiên CPU &amp; SSD của app nền để cửa sổ đang dùng luôn mượt; tự bảo vệ dwm.exe và âm thanh audiodg.exe.</div>
-              </div>
-            </div>
-          </label>
-          <label class="tweak-row">
-            <div class="tweak-left">
-              <input id="sched-spike" type="checkbox" checked />
-              <div>
-                <div class="tweak-title"><span data-i18n="sched_spike_t">CPU Spike Guard (ProBalance mini)</span> <span class="rec-tag" data-i18n="tag_rec">★ Khuyên</span></div>
-                <div class="tweak-sub" data-i18n="sched_spike_d">Tự hạ ưu tiên 10 giây nếu có tiến trình nền vọt trên 25% CPU liên tục 2 giây — chống đơ chuột và rè tiếng.</div>
-              </div>
-            </div>
-          </label>
-          <label id="sched-ecore-row" class="tweak-row">
-            <div class="tweak-left">
-              <input id="sched-ecore" type="checkbox" checked />
-              <div>
-                <div class="tweak-title" data-i18n="sched_ecore_t">Ghim app nền sang E-Core (CPU Hybrid Gen 12+)</div>
-                <div class="tweak-sub" data-i18n="sched_ecore_d">Đẩy tiến trình nền sang nhân tiết kiệm E-Core, giữ sạch nhân mạnh P-Core cho app chính.</div>
-              </div>
-            </div>
-          </label>
-          <label class="tweak-row">
-            <div class="tweak-left">
-              <input id="sched-boost-on" type="checkbox" checked />
-              <div>
-                <div class="tweak-title" data-i18n="sched_boost_t">Auto Game / Heavy App Mode</div>
-                <div class="tweak-sub" data-i18n="sched_boost_d">Tự chuyển sang chế độ Hiệu năng + xả nhẹ RAM 1 lần khi mở game/app nặng; đóng app tự trả về chế độ cũ.</div>
-              </div>
-            </div>
-          </label>
-        </div>
-
-        <div class="block">
-          <div class="block-head">
-            <span data-i18n="sched_lists_head">Danh sách tùy chỉnh (nhập tên tiến trình cách nhau bằng dấu phẩy)</span>
-            <div class="toolbar-right">
-              <button id="btn-sched-reset" class="btn subtle sm" data-i18n="sched_reset">Mặc định</button>
-              <button id="btn-sched-save" class="btn primary sm" data-i18n="sched_save">Lưu danh sách</button>
-            </div>
-          </div>
-          <div class="sched-lists-body">
-            <label class="sched-list-field">
-              <span class="muted-label" data-i18n="sched_wl_lbl">Whitelist miễn trừ (nhạc, call, quay màn hình, tải file — không bị giảm ưu tiên)</span>
-              <textarea id="sched-whitelist" class="txt-area" rows="2"></textarea>
-            </label>
-            <label class="sched-list-field">
-              <span class="muted-label" data-i18n="sched_ba_lbl">Game &amp; App nặng kích hoạt Auto Boost</span>
-              <textarea id="sched-boost-apps" class="txt-area" rows="2"></textarea>
-            </label>
-          </div>
-        </div>
-
-        <div class="block">
-          <div class="block-head">
-            <label class="guard-toggle">
-              <input id="freeze-enabled" type="checkbox" />
-              <span data-i18n="freeze_head">Smart Freeze (Đóng băng khóa RAM, bấm lại rã đông &lt; 1ms)</span> <span class="opt-tag" data-i18n="tag_opt">Tùy chọn</span>
-            </label>
-            <div class="toolbar-right">
-              <span id="freeze-stat" class="muted-label tabular">--</span>
-              <button id="btn-resume-all" class="btn danger sm" data-i18n="freeze_resume_all">Rã đông tất cả</button>
-            </div>
-          </div>
-          <div class="sched-lists-body">
-            <div class="freeze-row">
-              <label class="guard-field">
-                <span data-i18n="freeze_idle_lbl">Tự đóng băng sau</span>
-                <input id="freeze-idle-mins" class="inp-num tabular" type="number" min="1" max="60" step="1" value="5" />
-                <span data-i18n="min_unit">phút</span>
-              </label>
-              <div class="inp-pair">
-                <input id="freeze-manual-inp" class="inp-text" type="text" placeholder="vd: zalo, capcut, photoshop" />
-                <button id="btn-freeze-now" class="btn sm" data-i18n="freeze_now">Đóng băng ngay</button>
-              </div>
-              <button id="btn-freeze-save" class="btn subtle sm" data-i18n="freeze_save">Lưu miễn trừ</button>
-            </div>
-            <div id="frozen-apps-list" class="frozen-list"></div>
-            <label class="sched-list-field">
-              <span class="muted-label" data-i18n="freeze_exempt_lbl">Miễn trừ không đóng băng (trình duyệt chính, nghe nhạc, call, tải file)</span>
-              <textarea id="freeze-exempt" class="txt-area" rows="2"></textarea>
-            </label>
-          </div>
-        </div>
-      </section>
-
-      <section id="tab-services" class="view">
-        <div class="block">
-          <div class="block-head">
-            <span data-i18n="startup_head">Tự khởi động cùng Windows</span>
-            <span id="startup-count" class="muted-label tabular">0</span>
-          </div>
-          <table class="table">
-            <thead>
-              <tr>
-                <th data-i18n="col_name">Tên</th>
-                <th data-i18n="col_loc">Nhánh</th>
-                <th data-i18n="col_path">Đường dẫn</th>
-                <th class="num"></th>
-              </tr>
-            </thead>
-            <tbody id="startup-tbody">
-              <tr><td colspan="4" class="skeleton-cell"><div class="skel"></div></td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="block">
-          <div class="block-head" data-i18n="svc_head">Dịch vụ nền &amp; OEM (bật/tắt lẻ)</div>
-          <table class="table">
-            <thead>
-              <tr>
-                <th data-i18n="col_svc">Dịch vụ</th>
-                <th data-i18n="col_status">Trạng thái</th>
-                <th data-i18n="col_start">Khởi động</th>
-                <th data-i18n="col_role">Vai trò</th>
-                <th class="num"></th>
-              </tr>
-            </thead>
-            <tbody id="services-tbody">
-              <tr><td colspan="5" class="skeleton-cell"><div class="skel"></div></td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="block">
-          <div class="block-head">
-            <span><span data-i18n="uwp_head">Gỡ App rác Windows cài sẵn (UWP Bloatware)</span> <span id="uwp-count" class="chip tabular">0</span></span>
-            <div class="toolbar-right">
-              <button id="btn-uwp-scan" class="btn sm" data-i18n="uwp_scan">Quét app rác</button>
-              <button id="btn-uwp-remove" class="btn danger sm" data-i18n="uwp_remove">Gỡ mục đã chọn</button>
-            </div>
-          </div>
-          <table class="table">
-            <tbody id="uwp-tbody">
-              <tr><td colspan="3" class="empty-row" data-i18n="uwp_empty">Bấm "Quét app rác" để kiểm tra các ứng dụng cài sẵn có thể gỡ an toàn.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section id="tab-cleaner" class="view">
-        <div class="toolbar">
-          <div id="cleaner-mode" class="segmented">
-            <button class="seg-btn active" data-cmode="junk" data-i18n="cmode_junk">Dọn rác</button>
-            <button class="seg-btn" data-cmode="map" data-i18n="cmode_map">Phân tích thư mục (WizTree)</button>
-          </div>
-          <div class="toolbar-right">
-            <span id="clean-total" class="saving-text tabular" data-i18n="not_scanned">Chưa quét</span>
-            <button id="btn-ssd-trim" class="btn subtle" data-i18n="btn_ssd_trim">SSD TRIM</button>
-            <button id="btn-winsxs" class="btn subtle" data-i18n="btn_winsxs">Dọn WinSxS</button>
-          </div>
-        </div>
-
-        <div id="cleaner-junk-view" class="sub-view">
-          <div class="toolbar">
-            <div id="drive-filter" class="segmented">
-              <button class="seg-btn active" data-drive="ALL" data-i18n="all_drives">Tất cả ổ</button>
-            </div>
-            <div class="toolbar-right">
-              <button id="btn-scan-junk" class="btn" data-i18n="btn_scan">Quét rác</button>
-              <button id="btn-run-clean" class="btn primary" data-i18n="btn_clean">Dọn mục đã chọn</button>
-            </div>
-          </div>
-          <div id="drives-strip" class="drives-strip hidden"></div>
-          <div class="block">
+          <div class="table-wrap">
             <table class="table">
               <thead>
                 <tr>
-                  <th style="width:36px"></th>
-                  <th data-i18n="col_junk">Hạng mục rác</th>
-                  <th data-i18n="col_drive">Ổ đĩa</th>
-                  <th class="num" data-i18n="col_files">Số file</th>
-                  <th class="num" data-i18n="col_size">Dung lượng</th>
+                  <th>Ứng dụng</th>
+                  <th class="num">Tiến trình</th>
+                  <th class="num">RAM</th>
+                  <th class="num">CPU</th>
                 </tr>
               </thead>
-              <tbody id="clean-tbody">
-                <tr><td colspan="5" class="empty-row" data-i18n="clean_placeholder">Bấm "Quét rác" để kiểm tra toàn bộ các ổ đĩa.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div id="cleaner-map-view" class="sub-view hidden">
-          <div class="toolbar">
-            <div class="guard-controls">
-              <select id="diskmap-drive" class="sel"><option value="C:\">C:\</option><option value="D:\">D:\</option><option value="E:\">E:\</option></select>
-              <button id="btn-diskmap-scan" class="btn primary sm" data-i18n="dm_scan">Phân tích ngay</button>
-              <button id="btn-diskmap-up" class="btn subtle sm" disabled data-i18n="dm_up">↑ Thư mục cha</button>
-            </div>
-            <span id="diskmap-path" class="muted-label tabular">C:\</span>
-          </div>
-          <div class="block">
-            <table class="table">
-              <thead>
-                <tr>
-                  <th data-i18n="dm_col_folder">Thư mục / Tệp lớn nhất (Top 25)</th>
-                  <th class="num" data-i18n="col_files">Số file</th>
-                  <th class="num" data-i18n="col_size">Dung lượng</th>
-                  <th class="num"></th>
-                </tr>
-              </thead>
-              <tbody id="diskmap-tbody">
-                <tr><td colspan="4" class="empty-row" data-i18n="dm_empty">Bấm "Phân tích ngay" để tìm thư mục chiếm nhiều dung lượng nhất.</td></tr>
+              <tbody id="top-procs-tbody">
+                <tr><td colspan="4" class="empty-state">Chưa có dữ liệu quét.</td></tr>
               </tbody>
             </table>
           </div>
         </div>
       </section>
 
-      <section id="tab-backup" class="view">
-        <div id="backup-card" class="block">
-          <div class="skeleton-cell"><div class="skel"></div></div>
+      <!-- Placeholder cho Nhánh 1 & 2 -->
+      <section id="view-optimize" class="view">
+        <div class="panel">
+          <h2>Tối ưu RAM &amp; CPU (Nhánh 1 &amp; 2)</h2>
+          <p class="muted">
+            Sẽ triển khai Smart Trim (không xóa Standby List gây khựng) và CPU Scheduler chọn lọc sau khi hoàn tất bộ quét chẩn đoán.
+          </p>
         </div>
-        <div class="block">
-          <div class="block-head">
-            <span data-i18n="upd_head">Cập nhật phần mềm</span>
-            <span id="update-ver-tag" class="muted-label tabular">v0.7.0</span>
-          </div>
-          <div class="backup-body">
-            <div class="update-row">
-              <div id="update-result" class="muted-label" data-i18n="upd_desc">Tự động kiểm tra và tải bản mới từ GitHub Releases.</div>
-              <button id="btn-check-update" class="btn primary">Update</button>
-            </div>
-          </div>
+      </section>
+
+      <!-- Placeholder cho Nhánh 3 & 4 -->
+      <section id="view-network" class="view">
+        <div class="panel">
+          <h2>Tăng tốc Wi-Fi &amp; Xoay VPN (Nhánh 3 &amp; 4)</h2>
+          <p class="muted">
+            Sẽ triển khai tối ưu TCP/Wi-Fi, benchmark DNS và module xoay profile VPN ở bước tiếp theo.
+          </p>
         </div>
       </section>
     </main>
